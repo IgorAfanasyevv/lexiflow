@@ -192,12 +192,13 @@ export function splitTranslations(value: string): string[] {
  * ========================================================================= */
 
 export function emptyDraft(tag: WordTag = 'B1-B2'): WordDraft {
-  return { english: '', translations: '', association: '', example: '', related: '', tag };
+  return { english: '', transcription: '', translations: '', association: '', example: '', related: '', tag };
 }
 
 export function wordToDraft(word: WordItem): WordDraft {
   return {
     english: word.english,
+    transcription: word.transcription,
     translations: word.translations.join(', '),
     association: word.association,
     example: word.example,
@@ -210,6 +211,7 @@ export function createWordFromDraft(draft: WordDraft, now: number = Date.now()):
   return {
     id: generateId(),
     english: draft.english.trim(),
+    transcription: draft.transcription.trim(),
     translations: splitTranslations(draft.translations),
     association: draft.association.trim(),
     example: draft.example.trim(),
@@ -228,6 +230,7 @@ export function applyDraft(word: WordItem, draft: WordDraft): WordItem {
   return {
     ...word,
     english: draft.english.trim(),
+    transcription: draft.transcription.trim(),
     translations: splitTranslations(draft.translations),
     association: draft.association.trim(),
     example: draft.example.trim(),
@@ -263,6 +266,7 @@ export function parseBulkImport(text: string, tag: WordTag): BulkParseResult {
     }
     drafts.push({
       english: parts[0],
+      transcription: '',
       translations: parts[1],
       association: parts[2] ?? '',
       example: parts[3] ?? '',

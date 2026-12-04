@@ -1,8 +1,8 @@
 import { useEffect, type ReactNode } from 'react';
-import { Star, Volume2, X, type LucideIcon } from 'lucide-react';
+import { Snail, Star, Volume2, X, type LucideIcon } from 'lucide-react';
 import type { SRSLevel, WordStatus, WordTag } from '../types';
 import { blurActive, useHotkeys } from '../hooks/useHotkeys';
-import { useSpeech } from '../hooks/useSpeech';
+import { SPEECH_RATE, useSpeech } from '../hooks/useSpeech';
 
 /* ---------- Звёзды прогресса 0–5 ---------- */
 
@@ -26,26 +26,30 @@ interface SpeakButtonProps {
   title?: string;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
+  /** Замедленная озвучка (иконка улитки). */
+  slow?: boolean;
 }
 
-export function SpeakButton({ text, title = 'Озвучить', size = 'md', className = '' }: SpeakButtonProps) {
+export function SpeakButton({ text, title, size = 'md', className = '', slow = false }: SpeakButtonProps) {
   const { speak, supported } = useSpeech();
   const box = size === 'sm' ? 'h-7 w-7' : size === 'lg' ? 'h-11 w-11' : 'h-9 w-9';
   const icon = size === 'sm' ? 'h-4 w-4' : size === 'lg' ? 'h-6 w-6' : 'h-5 w-5';
+  const label = title ?? (slow ? 'Медленно' : 'Озвучить');
+  const Icon = slow ? Snail : Volume2;
   return (
     <button
       type="button"
-      title={supported ? title : 'Озвучка не поддерживается браузером'}
-      aria-label={title}
+      title={supported ? label : 'Озвучка не поддерживается браузером'}
+      aria-label={label}
       disabled={!supported || !text.trim()}
       onClick={(e) => {
         e.stopPropagation();
         blurActive();
-        speak(text);
+        speak(text, 'en-US', slow ? SPEECH_RATE.slow : SPEECH_RATE.normal);
       }}
       className={`inline-flex shrink-0 items-center justify-center rounded-full text-indigo-600 transition hover:bg-indigo-50 disabled:opacity-40 dark:text-indigo-400 dark:hover:bg-indigo-500/10 ${box} ${className}`}
     >
-      <Volume2 className={icon} />
+      <Icon className={icon} />
     </button>
   );
 }
@@ -86,7 +90,7 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="card flex max-h-[92vh] w-full max-w-2xl animate-pop flex-col rounded-b-none sm:rounded-2xl"
+        className="card flex max-h-[92vh] max-h-[92dvh] w-full max-w-2xl animate-pop flex-col rounded-b-none sm:rounded-2xl"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
@@ -95,7 +99,7 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="overflow-y-auto px-5 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
         {footer && (
           <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-5 py-4 dark:border-slate-800">
             {footer}

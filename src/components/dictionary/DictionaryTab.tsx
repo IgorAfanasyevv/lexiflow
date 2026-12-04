@@ -124,7 +124,7 @@ export function DictionaryTab() {
   return (
     <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
       {/* ---- Левая колонка: форма ---- */}
-      <aside className="space-y-4 lg:sticky lg:top-[13.5rem] lg:self-start">
+      <aside className="space-y-4 lg:sticky lg:top-[13.5rem] lg:max-h-[calc(100dvh-14.5rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:pb-2 lg:pr-1">
         <div className="card hidden p-5 lg:block">
           <h2 className="mb-4 flex items-center gap-2 font-semibold">
             <Plus className="h-4 w-4 text-indigo-500" /> Новое слово

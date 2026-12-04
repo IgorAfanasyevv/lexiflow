@@ -1,8 +1,12 @@
-import { useState, type FormEvent } from 'react';
-import { Plus, Save } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { LoaderCircle, Plus, Save, Sparkles } from 'lucide-react';
 import { WORD_TAGS, type WordDraft, type WordItem } from '../../types';
-import { emptyDraft, normalizeAnswer, wordToDraft } from '../../utils/learningHelpers';
+import { emptyDraft, normalizeAnswer, splitTranslations, wordToDraft } from '../../utils/learningHelpers';
 import { isWordTag } from '../../utils/validators';
+import { fetchDictionaryInfo, hasCyrillic, ipaToRussian, translate } from '../../utils/phonetics';
+import { estimateLevel } from '../../utils/level';
+import { SpeakButton } from '../ui';
+import { useSpeech } from '../../hooks/useSpeech';
 
 interface WordFormProps {
   initial?: WordItem;
@@ -11,19 +15,118 @@ interface WordFormProps {
   onCancel?: () => void;
 }
 
+type AutoField = 'english' | 'transcription' | 'translations' | 'example' | 'association';
+type FillState = 'idle' | 'loading' | 'done' | 'notfound';
+
+const AUTOFILL_DELAY_MS = 900;
+
 export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFormProps) {
   const [draft, setDraft] = useState<WordDraft>(() => (initial ? wordToDraft(initial) : emptyDraft()));
   const [error, setError] = useState<string | null>(null);
+  const [fillState, setFillState] = useState<FillState>('idle');
+  /** Поля, заполненные автоматически: их можно перезаписать при новом поиске (то, что ввёл человек, — нельзя). */
+  const autoFields = useRef(new Set<AutoField>());
+  const requestId = useRef(0);
+  /** Человек сам выбрал тег — автоопределение его больше не меняет. */
+  const tagManual = useRef(Boolean(initial));
+  const [levelHint, setLevelHint] = useState<string | null>(null);
+  const lastQuery = useRef('');
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const { speak } = useSpeech();
 
   const set = <K extends keyof WordDraft>(key: K, value: WordDraft[K]): void => {
     setDraft((d) => ({ ...d, [key]: value }));
     setError(null);
+    autoFields.current.delete(key as AutoField);
+    if (key === 'tag') tagManual.current = true;
+    if (key === 'english') setFillState('idle');
   };
+
+  /**
+   * Автозаполнение: слово на русском или английском → английское слово, перевод,
+   * транскрипция, пример и «созвучие» для ассоциации.
+   * force=true — перезаписать и то, что было введено вручную.
+   */
+  const autofill = async (force: boolean): Promise<void> => {
+    const query = draftRef.current.english.trim();
+    if (!query || (!force && query === lastQuery.current)) return;
+    lastQuery.current = query;
+    const id = ++requestId.current;
+    setFillState('loading');
+
+    const patch: Partial<WordDraft> = {};
+    let english = query;
+
+    if (hasCyrillic(query)) {
+      const tr = await translate(query, 'ru', 'en');
+      if (id !== requestId.current) return;
+      if (!tr?.main) {
+        setFillState('notfound');
+        return;
+      }
+      english = tr.main.toLowerCase();
+      patch.english = english;
+      const russian = [query.toLowerCase(), ...tr.reverse.filter((r) => r.toLowerCase() !== query.toLowerCase())];
+      patch.translations = russian.slice(0, 3).join(', ');
+    } else {
+      const tr = await translate(query, 'en', 'ru');
+      if (id !== requestId.current) return;
+      const variants = tr ? (tr.terms.length ? tr.terms : splitTranslations(tr.main)) : [];
+      if (variants.length) patch.translations = variants.slice(0, 3).join(', ');
+    }
+
+    const [info, level] = await Promise.all([fetchDictionaryInfo(english), estimateLevel(english)]);
+    if (id !== requestId.current) return;
+    if (info?.transcription) {
+      patch.transcription = info.transcription;
+      const sound = ipaToRussian(info.transcription);
+      if (sound) patch.association = `Звучит как «${sound}» — придумайте образ с этим созвучием.`;
+    }
+    if (info?.example) patch.example = info.example;
+
+    const filled = Object.keys(patch) as AutoField[];
+    if (!level && (!filled.length || (filled.length === 1 && filled[0] === 'english'))) {
+      setFillState('notfound');
+      return;
+    }
+
+    setDraft((d) => {
+      const next = { ...d };
+      for (const key of filled) {
+        const canWrite = force || !d[key].trim() || autoFields.current.has(key) || (key === 'english' && d.english.trim() === query);
+        if (canWrite) {
+          next[key] = patch[key] as string;
+          if (key !== 'english') autoFields.current.add(key);
+        }
+      }
+      return next;
+    });
+    if (patch.english) lastQuery.current = patch.english;
+    if (level && (force || !tagManual.current)) setDraft((d) => ({ ...d, tag: level.tag }));
+    setLevelHint(level?.label ?? null);
+    setFillState('done');
+  };
+
+  // Автозаполнение через паузу после ввода (только при добавлении нового слова).
+  useEffect(() => {
+    if (initial) return undefined;
+    const query = draft.english.trim();
+    if (query.length < 2 || query === lastQuery.current) return undefined;
+    const t = window.setTimeout(() => void autofill(false), AUTOFILL_DELAY_MS);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.english, initial]);
 
   const handleSubmit = (e: FormEvent): void => {
     e.preventDefault();
     if (!draft.english.trim()) {
-      setError('Введите английское слово или фразу.');
+      setError('Введите слово или фразу.');
+      return;
+    }
+    if (hasCyrillic(draft.english)) {
+      setError('Подождите секунду — ищу английский перевод. Или впишите английское слово сами.');
+      void autofill(true);
       return;
     }
     if (!draft.translations.trim()) {
@@ -37,6 +140,13 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
       return;
     }
     onSubmit(draft);
+    speak(draft.english);
+    requestId.current += 1;
+    lastQuery.current = '';
+    autoFields.current.clear();
+    tagManual.current = false;
+    setLevelHint(null);
+    setFillState('idle');
     if (!initial) setDraft(emptyDraft(draft.tag));
   };
 
@@ -44,14 +154,50 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
     <form onSubmit={handleSubmit} className="space-y-3">
       <div>
         <label className="label" htmlFor="wf-english">
-          Английское слово или фраза *
+          Слово на английском или русском *
+        </label>
+        <div className="flex items-center gap-1">
+          <input
+            id="wf-english"
+            className="input text-base"
+            value={draft.english}
+            onChange={(e) => set('english', e.target.value)}
+            onBlur={() => {
+              if (!initial) void autofill(false);
+            }}
+            placeholder="nevertheless или «тем не менее»"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <SpeakButton text={hasCyrillic(draft.english) ? '' : draft.english} title="Прослушать" />
+          <SpeakButton text={hasCyrillic(draft.english) ? '' : draft.english} slow title="Прослушать медленно" />
+        </div>
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+          <button
+            type="button"
+            className="chip border border-indigo-200 py-1 text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 dark:border-indigo-500/40 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+            onClick={() => void autofill(true)}
+            disabled={!draft.english.trim() || fillState === 'loading'}
+            title="Заполнить перевод, транскрипцию, пример и ассоциацию заново"
+          >
+            {fillState === 'loading' ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+            {initial ? 'Заполнить автоматически' : 'Заполнить заново'}
+          </button>
+          {fillState === 'loading' && <span className="text-slate-400">Ищу перевод и пример…</span>}
+          {fillState === 'done' && <span className="text-emerald-600 dark:text-emerald-400">Заполнено автоматически — проверьте и поправьте при желании</span>}
+          {fillState === 'notfound' && <span className="text-slate-400">Не нашёл — заполните поля вручную</span>}
+        </div>
+      </div>
+      <div>
+        <label className="label" htmlFor="wf-ipa">
+          Транскрипция
         </label>
         <input
-          id="wf-english"
-          className="input text-base"
-          value={draft.english}
-          onChange={(e) => set('english', e.target.value)}
-          placeholder="e.g. nevertheless"
+          id="wf-ipa"
+          className="input font-mono"
+          value={draft.transcription}
+          onChange={(e) => set('transcription', e.target.value)}
+          placeholder="/ˌnevəðəˈles/"
           autoComplete="off"
           spellCheck={false}
         />
@@ -83,7 +229,8 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
       </div>
       <div>
         <label className="label" htmlFor="wf-example">
-          Пример предложения (EN)
+          Пример предложения (EN){' '}
+          <SpeakButton text={draft.example} size="sm" title="Прослушать пример" className="-my-1 align-middle" />
         </label>
         <textarea
           id="wf-example"
@@ -126,6 +273,11 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
               </option>
             ))}
           </select>
+          {levelHint && (
+            <p className="mt-1 text-xs text-slate-400" title="Оценка по тому, насколько часто слово встречается в английском">
+              Уровень определён автоматически: {levelHint}
+            </p>
+          )}
         </div>
       </div>
 

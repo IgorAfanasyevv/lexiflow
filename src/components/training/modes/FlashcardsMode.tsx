@@ -79,7 +79,11 @@ export function FlashcardsMode({ words, onAnswer, onFinish }: ModeProps) {
             <div className="flex items-center gap-2">
               <h2 className="text-4xl font-bold tracking-tight sm:text-5xl">{current.english}</h2>
               <SpeakButton text={current.english} size="lg" />
+              <SpeakButton text={current.english} size="lg" slow />
             </div>
+            {current.transcription && (
+              <div className="-mt-2 font-mono text-lg text-slate-500 dark:text-slate-400">{current.transcription}</div>
+            )}
             {assocShown ? (
               <p className="flex max-w-md animate-pop gap-2 rounded-xl bg-amber-50 px-4 py-3 text-left text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
                 <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" />

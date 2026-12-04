@@ -16,6 +16,8 @@ export interface WordItem {
   id: string;
   /** Английское слово или фраза. */
   english: string;
+  /** Транскрипция IPA, например /ˈwɔːtər/ (может быть пустой). */
+  transcription: string;
   /** Один или несколько переводов на русский. */
   translations: string[];
   /** Ассоциация-зацепка на русском. */
@@ -37,6 +39,7 @@ export interface WordItem {
 /** Черновик слова из формы (переводы — строкой через запятую). */
 export interface WordDraft {
   english: string;
+  transcription: string;
   translations: string;
   association: string;
   example: string;
@@ -52,7 +55,9 @@ export type TrainingMode =
   | 'anagram'
   | 'blitz'
   | 'survival'
-  | 'fog';
+  | 'fog'
+  | 'listening'
+  | 'pronunciation';
 
 /** Фильтр слов перед стартом тренировки. */
 export type WordFilter =

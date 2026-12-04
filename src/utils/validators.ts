@@ -31,6 +31,7 @@ export function normalizeWord(value: unknown): WordItem | null {
   return {
     id: asString(value.id) || generateId(),
     english,
+    transcription: asString(value.transcription),
     translations,
     association: asString(value.association),
     example: asString(value.example),

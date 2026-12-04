@@ -26,7 +26,11 @@ export function WordCard({ word, onEdit, onDelete }: WordCardProps) {
           <div className="flex items-center gap-1">
             <h3 className="truncate text-lg font-semibold tracking-tight">{word.english}</h3>
             <SpeakButton text={word.english} size="sm" title="Озвучить слово" />
+            <SpeakButton text={word.english} size="sm" slow title="Медленно" />
           </div>
+          {word.transcription && (
+            <p className="font-mono text-xs text-slate-400 dark:text-slate-500">{word.transcription}</p>
+          )}
           <p className="text-sm text-slate-600 dark:text-slate-300">
             {word.translations.length ? word.translations.join(', ') : <em className="text-coral-500">нет перевода</em>}
           </p>

@@ -1,4 +1,4 @@
-import { CloudFog, HeartPulse, Keyboard, Layers, Shuffle, TextCursorInput, Zap, type LucideIcon } from 'lucide-react';
+import { CloudFog, Headphones, HeartPulse, Keyboard, Layers, Mic, Shuffle, TextCursorInput, Zap, type LucideIcon } from 'lucide-react';
 import type { AnswerEvent, TrainingMode, WordItem } from '../../types';
 
 /** Общие пропсы всех режимов тренировки. */
@@ -57,6 +57,16 @@ export const MODE_INFO: Readonly<Record<TrainingMode, ModeInfo>> = {
     description: 'Слово скрыто маской. Каждая подсказка-буква снижает итоговый балл.',
     icon: CloudFog,
   },
+  listening: {
+    title: 'Диктант на слух',
+    description: 'Слово звучит — напишите его по-английски. Можно переслушать медленно.',
+    icon: Headphones,
+  },
+  pronunciation: {
+    title: 'Произношение',
+    description: 'Послушайте слово и скажите его в микрофон — браузер проверит, понятно ли вы произносите.',
+    icon: Mic,
+  },
 };
 
-export const MODE_ORDER: readonly TrainingMode[] = ['flashcards', 'writing', 'gapfill', 'anagram', 'blitz', 'survival', 'fog'];
+export const MODE_ORDER: readonly TrainingMode[] = ['flashcards', 'writing', 'gapfill', 'anagram', 'blitz', 'survival', 'fog', 'listening', 'pronunciation'];

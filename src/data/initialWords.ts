@@ -177,6 +177,7 @@ export function createInitialWords(now: number = Date.now()): WordItem[] {
   return SEED_WORDS.map((seed, index) => ({
     id: `seed-${index + 1}`,
     english: seed.english,
+    transcription: '',
     translations: [...seed.translations],
     association: seed.association,
     example: seed.example,

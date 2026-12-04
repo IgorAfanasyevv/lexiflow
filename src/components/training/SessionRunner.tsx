@@ -11,6 +11,8 @@ import { FogMode } from './modes/FogMode';
 import { GapFillMode } from './modes/GapFillMode';
 import { SurvivalMode } from './modes/SurvivalMode';
 import { WritingMode } from './modes/WritingMode';
+import { ListeningMode } from './modes/ListeningMode';
+import { PronunciationMode } from './modes/PronunciationMode';
 
 const MODE_COMPONENTS: Readonly<Record<TrainingMode, ComponentType<ModeProps>>> = {
   flashcards: FlashcardsMode,
@@ -20,6 +22,8 @@ const MODE_COMPONENTS: Readonly<Record<TrainingMode, ComponentType<ModeProps>>> 
   blitz: BlitzMode,
   survival: SurvivalMode,
   fog: FogMode,
+  listening: ListeningMode,
+  pronunciation: PronunciationMode,
 };
 
 interface SessionRunnerProps {
