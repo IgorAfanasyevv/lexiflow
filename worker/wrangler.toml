@@ -1,0 +1,11 @@
+name = "lexiflow-ai"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Сайты, которым разрешено обращаться к серверу (через запятую).
+ALLOWED_ORIGINS = "https://igorafanasyevv.github.io,http://localhost:5173"
+
+# Ключ Anthropic НЕ хранится здесь: он задаётся командой
+#   npx wrangler secret put ANTHROPIC_API_KEY

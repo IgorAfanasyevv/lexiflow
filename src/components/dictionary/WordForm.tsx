@@ -5,6 +5,7 @@ import { emptyDraft, normalizeAnswer, splitTranslations, wordToDraft } from '../
 import { isWordTag } from '../../utils/validators';
 import { fetchDictionaryInfo, hasCyrillic, ipaToRussian, translate } from '../../utils/phonetics';
 import { estimateLevel } from '../../utils/level';
+import { aiEnabled, fetchAssociation } from '../../utils/ai';
 import { SpeakButton } from '../ui';
 import { useSpeech } from '../../hooks/useSpeech';
 
@@ -76,13 +77,19 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
       if (variants.length) patch.translations = variants.slice(0, 3).join(', ');
     }
 
-    const [info, level] = await Promise.all([fetchDictionaryInfo(english), estimateLevel(english)]);
+    const forAi = patch.translations ?? draftRef.current.translations;
+    const [info, level, aiAssociation] = await Promise.all([
+      fetchDictionaryInfo(english),
+      estimateLevel(english),
+      aiEnabled() ? fetchAssociation(english, forAi) : Promise.resolve(null),
+    ]);
     if (id !== requestId.current) return;
     if (info?.transcription) {
       patch.transcription = info.transcription;
       const sound = ipaToRussian(info.transcription);
       if (sound) patch.association = `Звучит как «${sound}» — придумайте образ с этим созвучием.`;
     }
+    if (aiAssociation) patch.association = aiAssociation;
     if (info?.example) patch.example = info.example;
 
     const filled = Object.keys(patch) as AutoField[];
@@ -106,6 +113,23 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
     if (level && (force || !tagManual.current)) setDraft((d) => ({ ...d, tag: level.tag }));
     setLevelHint(level?.label ?? null);
     setFillState('done');
+  };
+
+  const [assocLoading, setAssocLoading] = useState(false);
+
+  /** Новая ассоциация от Claude по кнопке (перезаписывает поле). */
+  const regenerateAssociation = async (): Promise<void> => {
+    const { english, translations } = draftRef.current;
+    if (!english.trim()) return;
+    setAssocLoading(true);
+    const text = await fetchAssociation(english, translations);
+    setAssocLoading(false);
+    if (text && draftRef.current.english === english) {
+      setDraft((d) => ({ ...d, association: text }));
+      autoFields.current.add('association');
+    } else if (!text) {
+      setError('Не получилось придумать ассоциацию — попробуйте ещё раз чуть позже.');
+    }
   };
 
   // Автозаполнение через паузу после ввода (только при добавлении нового слова).
@@ -216,9 +240,23 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
         />
       </div>
       <div>
-        <label className="label" htmlFor="wf-assoc">
-          Ассоциация для запоминания
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label className="label" htmlFor="wf-assoc">
+            Ассоциация для запоминания
+          </label>
+          {aiEnabled() && (
+            <button
+              type="button"
+              className="mb-1 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline disabled:opacity-50 dark:text-indigo-400"
+              onClick={() => void regenerateAssociation()}
+              disabled={hasCyrillic(draft.english) || !draft.english.trim() || assocLoading}
+              title="Попросить Claude придумать новую ассоциацию"
+            >
+              {assocLoading ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+              {draft.association.trim() ? 'Придумать другую' : 'Придумать'}
+            </button>
+          )}
+        </div>
         <textarea
           id="wf-assoc"
           className="input min-h-[60px] resize-y"

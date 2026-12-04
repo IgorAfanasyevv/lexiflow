@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, ImagePlus, ListPlus, LoaderCircle, RotateCcw } from 'lucide-react';
 import type { WordDraft } from '../../types';
+import { aiEnabled, fetchAssociations } from '../../utils/ai';
 import { estimateLevel } from '../../utils/level';
 import { buildDraft, extractCandidates, mapLimit, recognizeImage, type Candidate } from '../../utils/photoImport';
 import { Modal, ProgressBar } from '../ui';
@@ -31,6 +32,7 @@ export function PhotoImportModal({ open, existingWords, onClose, onImport }: Pho
   const [rows, setRows] = useState<Row[]>([]);
   const [preview, setPreview] = useState<string | null>(null);
   const [done, setDone] = useState(0);
+  const [aiStage, setAiStage] = useState(false);
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const runId = useRef(0);
@@ -48,6 +50,7 @@ export function PhotoImportModal({ open, existingWords, onClose, onImport }: Pho
     setPreview(null);
     setProgress(0);
     setDone(0);
+    setAiStage(false);
   };
 
   const close = (): void => {
@@ -111,6 +114,7 @@ export function PhotoImportModal({ open, existingWords, onClose, onImport }: Pho
     if (!selected.length) return;
     setStep('filling');
     setDone(0);
+    setAiStage(false);
     const id = runId.current;
     const drafts = await mapLimit(selected, 4, async (row) => {
       const draft = await buildDraft(row, 'B1-B2');
@@ -119,6 +123,15 @@ export function PhotoImportModal({ open, existingWords, onClose, onImport }: Pho
     });
     if (runId.current !== id) return;
     const ok = drafts.filter((d): d is WordDraft => d !== null);
+    if (aiEnabled() && ok.length) {
+      setAiStage(true);
+      const map = await fetchAssociations(ok.map((d) => ({ english: d.english, translations: d.translations })));
+      if (runId.current !== id) return;
+      for (const d of ok) {
+        const assoc = map.get(d.english.toLowerCase());
+        if (assoc) d.association = assoc;
+      }
+    }
     onImport(ok);
     close();
   };
@@ -266,9 +279,11 @@ export function PhotoImportModal({ open, existingWords, onClose, onImport }: Pho
         <div className="space-y-3 py-2">
           <div className="flex items-center gap-2 text-sm">
             <LoaderCircle className="h-4 w-4 animate-spin text-indigo-500" />
-            Подбираю перевод, транскрипцию и пример: {done} из {selected.length}
+            {aiStage
+              ? `Claude придумывает ассоциации для  слов…`
+              : `Подбираю перевод, транскрипцию и пример:  из `}
           </div>
-          <ProgressBar value={done} max={selected.length} />
+          <ProgressBar value={aiStage ? selected.length : done} max={selected.length} />
         </div>
       )}
     </Modal>
