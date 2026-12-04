@@ -9,3 +9,8 @@ ALLOWED_ORIGINS = "https://igorafanasyevv.github.io,http://localhost:5173"
 
 # Ключ Anthropic НЕ хранится здесь: он задаётся командой
 #   npx wrangler secret put ANTHROPIC_API_KEY
+
+# Общие слова профилей (Соня может взять слова Игоря и наоборот).
+[[kv_namespaces]]
+binding = "SHARED"
+id = "2dd085c3ea1a4ee4b7a45a9be40b739f"

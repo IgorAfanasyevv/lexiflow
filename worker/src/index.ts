@@ -5,11 +5,82 @@ import Anthropic from '@anthropic-ai/sdk';
  * Хранит ключ Anthropic у себя (секрет Cloudflare), чтобы его не было в коде публичного сайта.
  *
  * POST /associations  { words: [{ english, translations }] }  →  { associations: [{ english, association }] }
+ * GET  /shared/:profile  →  { words: SharedWord[], updatedAt }   — слова, которыми делится профиль
+ * PUT  /shared/:profile  { words: SharedWord[] }                  — обновить свой список
  */
 
 interface Env {
   ANTHROPIC_API_KEY: string;
   ALLOWED_ORIGINS: string;
+  SHARED: KVNamespace;
+}
+
+const PROFILES = new Set(['igor', 'sonya']);
+const TAGS = new Set(['B1-B2', 'C1-C2', 'Linking Words', 'Трудные']);
+const MAX_SHARED = 5000;
+
+interface SharedWord {
+  english: string;
+  transcription: string;
+  translations: string[];
+  association: string;
+  example: string;
+  related: string;
+  tag: string;
+}
+
+const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
+
+function parseShared(body: unknown): SharedWord[] | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const raw = (body as { words?: unknown }).words;
+  if (!Array.isArray(raw) || raw.length > MAX_SHARED) return null;
+  const out: SharedWord[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null) continue;
+    const w = item as Record<string, unknown>;
+    const english = str(w.english, 80).trim();
+    if (!english) continue;
+    const translations = Array.isArray(w.translations)
+      ? w.translations.filter((t): t is string => typeof t === 'string').slice(0, 10).map((t) => t.slice(0, 120))
+      : [];
+    const tag = str(w.tag, 40);
+    out.push({
+      english,
+      transcription: str(w.transcription, 80),
+      translations,
+      association: str(w.association, 600),
+      example: str(w.example, 400),
+      related: str(w.related, 200),
+      tag: TAGS.has(tag) ? tag : 'B1-B2',
+    });
+  }
+  return out;
+}
+
+async function handleShared(request: Request, env: Env, profile: string, cors: Record<string, string>): Promise<Response> {
+  if (!PROFILES.has(profile)) return json({ error: 'not_found' }, 404, cors);
+  const key = `words:${profile}`;
+  if (request.method === 'GET') {
+    const stored = await env.SHARED.get(key);
+    return new Response(stored ?? JSON.stringify({ words: [], updatedAt: null }), {
+      status: 200,
+      headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    });
+  }
+  if (request.method === 'PUT') {
+    let words: SharedWord[] | null;
+    try {
+      words = parseShared(await request.json());
+    } catch {
+      words = null;
+    }
+    if (!words) return json({ error: 'bad_request', max_words: MAX_SHARED }, 400, cors);
+    const updatedAt = Date.now();
+    await env.SHARED.put(key, JSON.stringify({ words, updatedAt }));
+    return json({ ok: true, count: words.length, updatedAt }, 200, cors);
+  }
+  return json({ error: 'method_not_allowed' }, 405, cors);
 }
 
 interface WordIn {
@@ -57,7 +128,7 @@ const OUTPUT_SCHEMA = {
 function corsHeaders(origin: string | null, env: Env): Record<string, string> {
   const allowed = env.ALLOWED_ORIGINS.split(',').map((s) => s.trim());
   const headers: Record<string, string> = {
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
@@ -95,6 +166,11 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
     const url = new URL(request.url);
+    const sharedMatch = /^\/shared\/([a-z]+)$/.exec(url.pathname);
+    if (sharedMatch) {
+      if (!cors['Access-Control-Allow-Origin']) return json({ error: 'forbidden_origin' }, 403, cors);
+      return handleShared(request, env, sharedMatch[1], cors);
+    }
     if (url.pathname !== '/associations' || request.method !== 'POST') {
       return json({ error: 'not_found' }, 404, cors);
     }

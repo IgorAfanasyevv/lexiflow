@@ -4,11 +4,13 @@ export interface Profile {
   id: ProfileId;
   name: string;
   emoji: string;
+  /** Родительный падеж: «слова Игоря». */
+  nameGenitive: string;
 }
 
 export const PROFILES: ReadonlyArray<Profile> = [
-  { id: 'igor', name: 'Игорь', emoji: '🦊' },
-  { id: 'sonya', name: 'Соня', emoji: '🐰' },
+  { id: 'igor', name: 'Игорь', nameGenitive: 'Игоря', emoji: '🦊' },
+  { id: 'sonya', name: 'Соня', nameGenitive: 'Сони', emoji: '🐰' },
 ];
 
 export const DEFAULT_PROFILE: ProfileId = 'igor';

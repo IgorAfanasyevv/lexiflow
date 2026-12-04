@@ -7,6 +7,7 @@ import { StoreProvider } from './context/StoreContext';
 import { useAutoAssociations } from './hooks/useAutoAssociations';
 import { useAutoTranscriptions } from './hooks/useAutoTranscriptions';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { usePublishWords } from './hooks/useSharedWords';
 import { useVocabularyStore } from './hooks/useVocabularyStore';
 import { DEFAULT_PROFILE, parseProfile, profileFromHash, type ProfileId } from './profiles';
 import type { SessionConfig, TabId, Theme, WordFilter } from './types';
@@ -70,6 +71,7 @@ function ProfileWorkspace({ profile, onProfileChange, theme, onToggleTheme }: Wo
   const store = useVocabularyStore(profile);
   useAutoTranscriptions(store.words, store.updateWord);
   useAutoAssociations(store.words, store.updateWord);
+  usePublishWords(profile, store.words);
   const [tab, setTab] = useState<TabId>('dictionary');
   const [session, setSession] = useState<SessionConfig | null>(null);
   const [presetFilter, setPresetFilter] = useState<WordFilter | null>(null);

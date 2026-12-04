@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Camera, Download, ListPlus, Plus, Search, SearchX, Upload } from 'lucide-react';
+import { Camera, Download, ListPlus, Plus, Search, SearchX, Upload, Users } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
+import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { useOtherWords } from '../../hooks/useSharedWords';
+import { PROFILES, profileKey } from '../../profiles';
 import { WORD_TAGS, type WordDraft, type WordItem, type WordStatus, type WordTag } from '../../types';
 import { getWordStatus, normalizeAnswer } from '../../utils/learningHelpers';
 import { toDateKey } from '../../utils/statsHelpers';
@@ -8,11 +11,15 @@ import { createBackup, parseBackup, type ParsedBackup } from '../../utils/valida
 import { EmptyState, Modal } from '../ui';
 import { BulkImportModal } from './BulkImportModal';
 import { PhotoImportModal } from './PhotoImportModal';
+import { SharedWordsModal } from './SharedWordsModal';
 import { WordCard } from './WordCard';
 import { WordForm } from './WordForm';
 
 type StatusFilter = WordStatus | 'all';
 type TagFilter = WordTag | 'all';
+
+const parseStringList = (v: unknown): string[] | null =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : null;
 
 const STATUS_FILTERS: ReadonlyArray<StatusFilter> = ['all', 'new', 'learning', 'learned', 'hard'];
 
@@ -37,6 +44,27 @@ export function DictionaryTab() {
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingImport, setPendingImport] = useState<ParsedBackup | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // ---- Слова другого профиля (Соня ↔ Игорь) ----
+  const other = PROFILES.find((p) => p.id !== store.profile) ?? PROFILES[0];
+  const [sharedOpen, setSharedOpen] = useState(false);
+  const otherWords = useOtherWords(other.id);
+  const [seenList, setSeenList] = useLocalStorage<string[]>(profileKey(store.profile, `shared.seen.${other.id}`), [], parseStringList);
+  const seen = useMemo(() => new Set(seenList), [seenList]);
+  const mine = useMemo(() => new Set(words.map((w) => normalizeAnswer(w.english))), [words]);
+  const freshFromOther = useMemo(
+    () =>
+      otherWords.words.filter((w) => {
+        const key = normalizeAnswer(w.english);
+        return !mine.has(key) && !seen.has(key);
+      }).length,
+    [otherWords.words, mine, seen],
+  );
+  const closeShared = (): void => {
+    setSharedOpen(false);
+    // Всё, что было в списке, считаем просмотренным — счётчик «новых» обнуляется.
+    setSeenList((prev) => [...new Set([...prev, ...otherWords.words.map((w) => normalizeAnswer(w.english))])]);
+  };
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -143,13 +171,21 @@ export function DictionaryTab() {
           <button type="button" className="btn-secondary col-span-2 lg:col-span-1" onClick={() => setPhotoOpen(true)}>
             <Camera className="h-4 w-4" /> Слова с фото
           </button>
+          <button type="button" className="btn-secondary relative col-span-2 lg:col-span-1" onClick={() => setSharedOpen(true)}>
+            <Users className="h-4 w-4" /> Слова {other.nameGenitive} {other.emoji}
+            {freshFromOther > 0 && (
+              <span className="ml-1 rounded-full bg-emerald-500 px-2 py-0.5 text-xs font-semibold text-white">
+                +{freshFromOther}
+              </span>
+            )}
+          </button>
           <div className="col-span-2 grid grid-cols-2 gap-2 lg:col-span-1">
-            <button type="button" className="btn-ghost border border-slate-200 dark:border-slate-700" onClick={exportJson}>
+            <button type="button" className="btn-ghost border border-slate-300 bg-white dark:border-slate-700 dark:bg-transparent" onClick={exportJson}>
               <Download className="h-4 w-4" /> Экспорт JSON
             </button>
             <button
               type="button"
-              className="btn-ghost border border-slate-200 dark:border-slate-700"
+              className="btn-ghost border border-slate-300 bg-white dark:border-slate-700 dark:bg-transparent"
               onClick={() => fileRef.current?.click()}
             >
               <Upload className="h-4 w-4" /> Импорт JSON
@@ -287,6 +323,15 @@ export function DictionaryTab() {
       </Modal>
 
       <BulkImportModal open={bulkOpen} onClose={() => setBulkOpen(false)} onImport={handleBulk} />
+      <SharedWordsModal
+        open={sharedOpen}
+        other={other}
+        state={otherWords}
+        mine={mine}
+        seen={seen}
+        onClose={closeShared}
+        onImport={handleBulk}
+      />
       <PhotoImportModal
         open={photoOpen}
         existingWords={words.map((w) => w.english)}
