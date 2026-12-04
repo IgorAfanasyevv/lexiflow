@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Camera, Download, ListPlus, Plus, Search, SearchX, Upload, Users } from 'lucide-react';
+import { Camera, CheckCircle2, Download, ListPlus, Loader2, Plus, Search, SearchX, Sparkles, Upload, Users } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
+import type { AutoDetailsState } from '../../hooks/useAutoDetails';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { useOtherWords } from '../../hooks/useSharedWords';
 import { PROFILES, profileKey } from '../../profiles';
@@ -31,7 +32,7 @@ const STATUS_FILTER_LABEL: Readonly<Record<StatusFilter, string>> = {
   hard: 'Трудные',
 };
 
-export function DictionaryTab() {
+export function DictionaryTab({ details }: { details: AutoDetailsState }) {
   const store = useStore();
   const { words } = store;
   const [query, setQuery] = useState('');
@@ -199,6 +200,35 @@ export function DictionaryTab() {
             onChange={(e) => void importJson(e)}
           />
         </div>
+        {words.length > 0 && (
+          <div className="card space-y-2 p-4 text-sm">
+            {details.missing === 0 ? (
+              <p className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="h-4 w-4 shrink-0" /> У всех карточек есть пример и транскрипция
+              </p>
+            ) : (
+              <>
+                <p className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                  {details.running ? (
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-500" />
+                  ) : (
+                    <Sparkles className="h-4 w-4 shrink-0 text-amber-500" />
+                  )}
+                  <span>
+                    Неполных карточек: <b>{details.missing}</b>
+                    {details.missingExamples > 0 && <> (без примера: {details.missingExamples})</>}
+                    {details.running && <> — заполняю…</>}
+                  </span>
+                </p>
+                {!details.running && (
+                  <button type="button" className="btn-secondary w-full" onClick={details.fillNow}>
+                    <Sparkles className="h-4 w-4" /> Заполнить пустые
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </aside>
 
       {/* ---- Правая колонка: список ---- */}

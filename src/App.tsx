@@ -69,7 +69,7 @@ interface WorkspaceProps {
 /** Всё состояние одного человека. Перемонтируется при смене профиля (key={profile}). */
 function ProfileWorkspace({ profile, onProfileChange, theme, onToggleTheme }: WorkspaceProps) {
   const store = useVocabularyStore(profile);
-  useAutoDetails(profile, store.words, store.updateWord);
+  const details = useAutoDetails(profile, store.words, store.updateWord);
   useAutoAssociations(store.words, store.updateWord);
   usePublishWords(profile, store.words);
   const [tab, setTab] = useState<TabId>('dictionary');
@@ -108,7 +108,7 @@ function ProfileWorkspace({ profile, onProfileChange, theme, onToggleTheme }: Wo
         onProfileChange={onProfileChange}
       />
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-        {tab === 'dictionary' && <DictionaryTab />}
+        {tab === 'dictionary' && <DictionaryTab details={details} />}
         {tab === 'training' && (
           <TrainingTab
             session={session}

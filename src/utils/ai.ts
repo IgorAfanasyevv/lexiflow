@@ -51,10 +51,18 @@ export interface WordDetails {
   example: string;
 }
 
-/** Транскрипция и пример-предложение от Claude. Map: english (в нижнем регистре) → детали. Ошибки не бросает. */
-export async function fetchDetails(words: readonly AssociationRequest[]): Promise<Map<string, WordDetails>> {
-  const result = new Map<string, WordDetails>();
-  if (!aiEnabled() || !words.length) return result;
+/** Ключ для сопоставления: регистр, пробелы и знаки препинания не важны. */
+const matchKey = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+/**
+ * Транскрипция и пример-предложение от Claude.
+ * Возвращает массив в порядке запроса (null — для слова ничего не пришло)
+ * или null, если сервер не ответил вовсе. Ошибки не бросает.
+ */
+export async function fetchDetails(words: readonly AssociationRequest[]): Promise<Array<WordDetails | null> | null> {
+  if (!aiEnabled() || !words.length) return null;
+  const result: Array<WordDetails | null> = words.map(() => null);
+  let anyOk = false;
   for (let i = 0; i < words.length; i += BATCH) {
     const chunk = words.slice(i, i + BATCH);
     try {
@@ -65,16 +73,21 @@ export async function fetchDetails(words: readonly AssociationRequest[]): Promis
       });
       if (!res.ok) continue;
       const data = (await res.json()) as { details?: Array<{ english?: unknown; transcription?: unknown; example?: unknown }> };
-      for (const d of data.details ?? []) {
-        if (typeof d.english !== 'string') continue;
-        result.set(d.english.trim().toLowerCase(), {
-          transcription: typeof d.transcription === 'string' ? d.transcription.trim() : '',
-          example: typeof d.example === 'string' ? d.example.trim() : '',
-        });
-      }
+      const list = (data.details ?? []).map((d) => ({
+        english: typeof d.english === 'string' ? d.english : '',
+        transcription: typeof d.transcription === 'string' ? d.transcription.trim() : '',
+        example: typeof d.example === 'string' ? d.example.trim() : '',
+      }));
+      anyOk = true;
+      const byKey = new Map(list.map((d) => [matchKey(d.english), d]));
+      chunk.forEach((w, j) => {
+        // Сначала по написанию, иначе — по позиции (сервер отвечает в том же порядке).
+        const d = byKey.get(matchKey(w.english)) ?? (list.length === chunk.length ? list[j] : undefined);
+        if (d) result[i + j] = { transcription: d.transcription, example: d.example };
+      });
     } catch {
       /* сеть недоступна — попробуем в следующий раз */
     }
   }
-  return result;
+  return anyOk ? result : null;
 }
