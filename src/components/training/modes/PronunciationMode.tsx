@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Mic, RotateCcw, SkipForward, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useSpeech } from '../../../hooks/useSpeech';
 import { useSpeechRecognition } from '../../../hooks/useSpeechRecognition';
@@ -30,19 +30,26 @@ export function PronunciationMode({ words, onAnswer, onFinish }: ModeProps) {
   const [result, setResult] = useState<Result>(null);
   const { speak } = useSpeech();
   const recognition = useSpeechRecognition('en-US');
+  /** Ответ по текущему слову уже записан в статистику (повторная тренировка не засчитывается). */
+  const recorded = useRef(false);
 
   const word = words[index];
 
+  // Первое слово озвучиваем при старте; следующие — прямо в обработчике «Далее»
+  // (Safari на iPhone разрешает звук только сразу после нажатия).
   useEffect(() => {
-    if (!word) return undefined;
-    const id = window.setTimeout(() => speak(word.english), 250);
+    const first = words[0];
+    if (!first) return undefined;
+    const id = window.setTimeout(() => speak(first.english), 250);
     return () => window.clearTimeout(id);
-  }, [word, speak]);
+  }, [words, speak]);
 
   if (!word) return null;
 
   const finishWord = (r: Exclude<Result, null>, points: number): void => {
     setResult(r);
+    if (recorded.current) return;
+    recorded.current = true;
     onAnswer({ wordId: word.id, correct: r === 'success', direction: 'other', points });
   };
 
@@ -66,6 +73,8 @@ export function PronunciationMode({ words, onAnswer, onFinish }: ModeProps) {
       onFinish();
       return;
     }
+    speak(words[index + 1].english);
+    recorded.current = false;
     setIndex((i) => i + 1);
     setAttempts(0);
     setHeard(null);

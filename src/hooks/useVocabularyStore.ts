@@ -7,6 +7,7 @@ import {
   createEmptyStats,
   getDisplayStreak,
   getTodayReviewed,
+  toDateKey,
 } from '../utils/statsHelpers';
 import { parsePositiveInt, parseStats, parseWordList } from '../utils/validators';
 import { profileKey, type ProfileId } from '../profiles';
@@ -93,17 +94,22 @@ export function useVocabularyStore(profile: ProfileId) {
     (event: AnswerEvent) => {
       const now = Date.now();
       const grade = event.grade ?? (event.correct ? 'hard' : 'again');
+      const todayKey = toDateKey(new Date(now));
       setWords((prev) =>
-        prev.map((w) =>
-          w.id !== event.wordId
-            ? w
-            : {
-                ...w,
-                ...calculateNextReview(w, grade, now),
-                correctCount: w.correctCount + (event.correct ? 1 : 0),
-                wrongCount: w.wrongCount + (event.correct ? 0 : 1),
-              },
-        ),
+        prev.map((w) => {
+          if (w.id !== event.wordId) return w;
+          // Повышать уровень можно не чаще раза в день: иначе в блице/выживании,
+          // где слова повторяются, слово «выучивается» за минуту. Ошибка понижает всегда.
+          const promotedToday =
+            w.lastReviewed !== null && toDateKey(new Date(w.lastReviewed)) === todayKey && w.nextReview > now;
+          const srs = grade !== 'again' && promotedToday ? {} : calculateNextReview(w, grade, now);
+          return {
+            ...w,
+            ...srs,
+            correctCount: w.correctCount + (event.correct ? 1 : 0),
+            wrongCount: w.wrongCount + (event.correct ? 0 : 1),
+          };
+        }),
       );
       setStats((prev) => applyAnswerToStats(prev, event, new Date(now)));
     },
@@ -128,6 +134,7 @@ export function useVocabularyStore(profile: ProfileId) {
   const todayReviewed = getTodayReviewed(stats);
 
   return {
+    profile,
     words,
     stats,
     dailyGoal,

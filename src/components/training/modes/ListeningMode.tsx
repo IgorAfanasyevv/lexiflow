@@ -17,13 +17,18 @@ export function ListeningMode({ words, onAnswer, onFinish }: ModeProps) {
 
   const word = words[index];
 
-  // Каждое новое слово озвучивается автоматически.
+  // Первое слово озвучиваем при старте; следующие — прямо в обработчике «Далее»
+  // (Safari на iPhone разрешает звук только сразу после нажатия).
   useEffect(() => {
-    if (!word) return undefined;
-    const id = window.setTimeout(() => speak(word.english), 250);
-    inputRef.current?.focus();
+    const first = words[0];
+    if (!first) return undefined;
+    const id = window.setTimeout(() => speak(first.english), 250);
     return () => window.clearTimeout(id);
-  }, [word, speak]);
+  }, [words, speak]);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, [index]);
 
   useHotkeys((e) => {
     if (!word) return;
@@ -53,6 +58,7 @@ export function ListeningMode({ words, onAnswer, onFinish }: ModeProps) {
       onFinish();
       return;
     }
+    speak(words[index + 1].english);
     setIndex((i) => i + 1);
     setInput('');
     setHintUsed(false);

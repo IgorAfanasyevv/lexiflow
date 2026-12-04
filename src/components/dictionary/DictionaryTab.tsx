@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Download, ListPlus, Plus, Search, SearchX, Upload } from 'lucide-react';
+import { Camera, Download, ListPlus, Plus, Search, SearchX, Upload } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { WORD_TAGS, type WordDraft, type WordItem, type WordStatus, type WordTag } from '../../types';
 import { getWordStatus, normalizeAnswer } from '../../utils/learningHelpers';
@@ -7,6 +7,7 @@ import { toDateKey } from '../../utils/statsHelpers';
 import { createBackup, parseBackup, type ParsedBackup } from '../../utils/validators';
 import { EmptyState, Modal } from '../ui';
 import { BulkImportModal } from './BulkImportModal';
+import { PhotoImportModal } from './PhotoImportModal';
 import { WordCard } from './WordCard';
 import { WordForm } from './WordForm';
 
@@ -31,6 +32,7 @@ export function DictionaryTab() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [editing, setEditing] = useState<WordItem | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [formOpenMobile, setFormOpenMobile] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingImport, setPendingImport] = useState<ParsedBackup | null>(null);
@@ -97,7 +99,7 @@ export function DictionaryTab() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `lexiflow-backup-${toDateKey()}.json`;
+    link.download = `lexiflow-${store.profile}-${toDateKey()}.json`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -137,6 +139,9 @@ export function DictionaryTab() {
           </button>
           <button type="button" className="btn-secondary" onClick={() => setBulkOpen(true)}>
             <ListPlus className="h-4 w-4" /> Импорт списком
+          </button>
+          <button type="button" className="btn-secondary col-span-2 lg:col-span-1" onClick={() => setPhotoOpen(true)}>
+            <Camera className="h-4 w-4" /> Слова с фото
           </button>
           <div className="col-span-2 grid grid-cols-2 gap-2 lg:col-span-1">
             <button type="button" className="btn-ghost border border-slate-200 dark:border-slate-700" onClick={exportJson}>
@@ -282,6 +287,12 @@ export function DictionaryTab() {
       </Modal>
 
       <BulkImportModal open={bulkOpen} onClose={() => setBulkOpen(false)} onImport={handleBulk} />
+      <PhotoImportModal
+        open={photoOpen}
+        existingWords={words.map((w) => w.english)}
+        onClose={() => setPhotoOpen(false)}
+        onImport={handleBulk}
+      />
     </div>
   );
 }
