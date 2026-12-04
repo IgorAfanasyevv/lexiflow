@@ -204,7 +204,7 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
           <div className="card space-y-2 p-4 text-sm">
             {details.missing === 0 ? (
               <p className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 className="h-4 w-4 shrink-0" /> У всех карточек есть пример и транскрипция
+                <CheckCircle2 className="h-4 w-4 shrink-0" /> У всех карточек есть пример, транскрипция и антоним
               </p>
             ) : (
               <>
@@ -216,7 +216,17 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
                   )}
                   <span>
                     Неполных карточек: <b>{details.missing}</b>
-                    {details.missingExamples > 0 && <> (без примера: {details.missingExamples})</>}
+                    {(details.missingExamples > 0 || details.missingRelated > 0) && (
+                      <>
+                        {' '}
+                        ({[
+                          details.missingExamples > 0 && `без примера: ${details.missingExamples}`,
+                          details.missingRelated > 0 && `без антонима: ${details.missingRelated}`,
+                        ]
+                          .filter(Boolean)
+                          .join(', ')})
+                      </>
+                    )}
                     {details.running && <> — заполняю…</>}
                   </span>
                 </p>

@@ -49,6 +49,8 @@ export async function fetchAssociation(english: string, translations: string): P
 export interface WordDetails {
   transcription: string;
   example: string;
+  /** Антоним (или синоним) в формате «word (антоним)». */
+  related: string;
 }
 
 /** Ключ для сопоставления: регистр, пробелы и знаки препинания не важны. */
@@ -72,18 +74,19 @@ export async function fetchDetails(words: readonly AssociationRequest[]): Promis
         body: JSON.stringify({ words: chunk }),
       });
       if (!res.ok) continue;
-      const data = (await res.json()) as { details?: Array<{ english?: unknown; transcription?: unknown; example?: unknown }> };
+      const data = (await res.json()) as { details?: Array<{ english?: unknown; transcription?: unknown; example?: unknown; related?: unknown }> };
       const list = (data.details ?? []).map((d) => ({
         english: typeof d.english === 'string' ? d.english : '',
         transcription: typeof d.transcription === 'string' ? d.transcription.trim() : '',
         example: typeof d.example === 'string' ? d.example.trim() : '',
+        related: typeof d.related === 'string' ? d.related.trim() : '',
       }));
       anyOk = true;
       const byKey = new Map(list.map((d) => [matchKey(d.english), d]));
       chunk.forEach((w, j) => {
         // Сначала по написанию, иначе — по позиции (сервер отвечает в том же порядке).
         const d = byKey.get(matchKey(w.english)) ?? (list.length === chunk.length ? list[j] : undefined);
-        if (d) result[i + j] = { transcription: d.transcription, example: d.example };
+        if (d) result[i + j] = { transcription: d.transcription, example: d.example, related: d.related };
       });
     } catch {
       /* сеть недоступна — попробуем в следующий раз */

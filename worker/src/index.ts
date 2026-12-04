@@ -7,7 +7,7 @@ import Anthropic from '@anthropic-ai/sdk';
  * POST /associations  { words: [{ english, translations }] }  →  { associations: [{ english, association }] }
  * GET  /shared/:profile  →  { words: SharedWord[], updatedAt }   — слова, которыми делится профиль
  * PUT  /shared/:profile  { words: SharedWord[] }                  — обновить свой список
- * POST /details  { words: [{ english, translations }] }  →  { details: [{ english, transcription, example }] }
+ * POST /details  { words: [{ english, translations }] }  →  { details: [{ english, transcription, example, related }] }
  */
 
 interface Env {
@@ -132,6 +132,9 @@ const DETAILS_PROMPT = `Ты помогаешь русскоязычным ст�
 - transcription — британская транскрипция IPA в слешах, например /rɪˈlʌktənt/ (для фразы — всей фразы целиком);
 - example — одно естественное английское предложение (8–16 слов), которое ясно показывает значение, указанное в переводе.
   Слово или фразу нужно использовать ровно в том написании, как в поле english (без изменения формы), чтобы его можно было вырезать из предложения для упражнения с пропуском.
+- related — английский антоним к этому значению в формате «word (антоним)», например «give up (антоним)».
+  Если естественного антонима нет (связки, частицы и т.п.), дай близкий синоним в формате «word (синоним)», например «nevertheless (синоним)».
+  Только одно слово или короткая фраза, на английском, со словом «антоним» или «синоним» в скобках.
 
 Верни результат для каждого слова, в том же порядке и с тем же написанием english.`;
 
@@ -146,8 +149,9 @@ const DETAILS_SCHEMA = {
           english: { type: 'string' },
           transcription: { type: 'string' },
           example: { type: 'string' },
+          related: { type: 'string' },
         },
-        required: ['english', 'transcription', 'example'],
+        required: ['english', 'transcription', 'example', 'related'],
         additionalProperties: false,
       },
     },
@@ -156,7 +160,7 @@ const DETAILS_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-/** POST /details { words: [{ english, translations }] } → { details: [{ english, transcription, example }] } */
+/** POST /details { words: [{ english, translations }] } → { details: [{ english, transcription, example, related }] } */
 async function handleDetails(request: Request, env: Env, cors: Record<string, string>): Promise<Response> {
   let words: WordIn[] | null;
   try {
@@ -181,7 +185,7 @@ async function handleDetails(request: Request, env: Env, cors: Record<string, st
     if (response.stop_reason === 'refusal') return json({ details: [] }, 200, cors);
     const text = response.content.find((b) => b.type === 'text');
     if (!text || text.type !== 'text') return json({ error: 'empty_response' }, 502, cors);
-    const parsed = JSON.parse(text.text) as { details: Array<{ english: string; transcription: string; example: string }> };
+    const parsed = JSON.parse(text.text) as { details: Array<{ english: string; transcription: string; example: string; related: string }> };
     return json({ details: parsed.details }, 200, cors);
   } catch (err) {
     console.error('details failed:', err instanceof Error ? `${err.name}: ${err.message}` : String(err));

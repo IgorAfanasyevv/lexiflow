@@ -11,7 +11,7 @@ const AI_PAUSE_MS = 1500;
 /** Сколько раз (в разных сессиях) просить Claude дописать одно слово, прежде чем оставить его до ручного «Заполнить». */
 const MAX_AI_ATTEMPTS = 3;
 
-export const needsDetails = (w: WordItem): boolean => !w.transcription.trim() || !w.example.trim();
+export const needsDetails = (w: WordItem): boolean => !w.transcription.trim() || !w.example.trim() || !w.related.trim();
 const isSingleWord = (w: WordItem): boolean => !/\s/.test(w.english.trim());
 const withSlashes = (ipa: string): string => {
   const t = ipa.trim();
@@ -19,10 +19,12 @@ const withSlashes = (ipa: string): string => {
 };
 
 export interface AutoDetailsState {
-  /** Сколько карточек без примера или транскрипции. */
+  /** Сколько карточек без примера, транскрипции или антонима. */
   missing: number;
   /** Сколько из них без примера-предложения. */
   missingExamples: number;
+  /** Сколько из них без антонима (синонима). */
+  missingRelated: number;
   /** Идёт заполнение. */
   running: boolean;
   /** Сбросить счётчики попыток и заново заполнить все пустые карточки. */
@@ -30,8 +32,8 @@ export interface AutoDetailsState {
 }
 
 /**
- * Проверяет карточки и в фоне дописывает транскрипцию и пример-предложение там, где их нет.
- * 1) бесплатный словарь (dictionaryapi.dev) — для отдельных слов;
+ * Проверяет карточки и в фоне дописывает транскрипцию, пример-предложение и антоним там, где их нет.
+ * 1) бесплатный словарь (dictionaryapi.dev) — транскрипция и пример для отдельных слов;
  * 2) что осталось пустым (фразы, редкие слова) — Claude через сервер LexiFlow AI, пачками.
  * Заполняет только пустые поля: написанное вручную не трогает.
  * Проверка запускается при открытии и всякий раз, когда меняется число пустых карточек.
@@ -57,6 +59,7 @@ export function useAutoDetails(
 
   const missing = useMemo(() => words.filter(needsDetails).length, [words]);
   const missingExamples = useMemo(() => words.filter((w) => !w.example.trim()).length, [words]);
+  const missingRelated = useMemo(() => words.filter((w) => !w.related.trim()).length, [words]);
   const attemptsKey = profileKey(profile, 'autodetails.ai-attempts');
 
   useEffect(() => {
@@ -104,14 +107,22 @@ export function useAutoDetails(
     };
 
     /** Дописывает только пустые поля текущей версии карточки. Возвращает true, если карточка теперь полная. */
-    const fill = (id: string, transcription: string | null | undefined, example: string | null | undefined): boolean => {
+    const fill = (
+      id: string,
+      found: { transcription?: string | null; example?: string | null; related?: string | null },
+    ): boolean => {
       const current = wordsRef.current.find((w) => w.id === id);
       if (!current) return true;
       const patch: Partial<WordItem> = {};
-      if (!current.transcription.trim() && transcription?.trim()) patch.transcription = withSlashes(transcription);
-      if (!current.example.trim() && example?.trim()) patch.example = example.trim();
+      if (!current.transcription.trim() && found.transcription?.trim()) patch.transcription = withSlashes(found.transcription);
+      if (!current.example.trim() && found.example?.trim()) patch.example = found.example.trim();
+      if (!current.related.trim() && found.related?.trim()) patch.related = found.related.trim();
       if (Object.keys(patch).length) updateRef.current(id, patch);
-      return Boolean((current.transcription.trim() || patch.transcription) && (current.example.trim() || patch.example));
+      return Boolean(
+        (current.transcription.trim() || patch.transcription) &&
+          (current.example.trim() || patch.example) &&
+          (current.related.trim() || patch.related),
+      );
     };
 
     const pass = async (): Promise<void> => {
@@ -122,7 +133,7 @@ export function useAutoDetails(
         triedDict.current.add(word.id);
         const info = await fetchDictionaryInfo(word.english);
         if (unmounted.current) return;
-        if (info) fill(word.id, info.transcription, info.example);
+        if (info) fill(word.id, info);
         await new Promise((r) => window.setTimeout(r, DICT_DELAY_MS));
       }
 
@@ -151,7 +162,7 @@ export function useAutoDetails(
         batch.forEach((w, i) => {
           const d = details[i];
           const key = normalizeAnswer(w.english);
-          if (d && fill(w.id, d.transcription, d.example)) delete attempts[key];
+          if (d && fill(w.id, d)) delete attempts[key];
           else attempts[key] = (attempts[key] ?? 0) + 1;
         });
         saveAttempts(attempts);
@@ -169,5 +180,5 @@ export function useAutoDetails(
     })();
   }, [profile, missing, tick, attemptsKey]);
 
-  return { missing, missingExamples, running: busy, fillNow };
+  return { missing, missingExamples, missingRelated, running: busy, fillNow };
 }
