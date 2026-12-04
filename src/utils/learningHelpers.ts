@@ -254,14 +254,24 @@ export function parseBulkImport(text: string, tag: WordTag): BulkParseResult {
   const invalidLines: string[] = [];
 
   for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.trim().replace(/^\d+[.)]\s*/, '');
+    // Убираем нумерацию и маркеры списка: «1.», «2)», «*», «-», «•», «·», «–», «—».
+    const line = rawLine
+      .trim()
+      .replace(/^(?:\d+[.)]|[*•·▪◦‣–—-])\s*/, '')
+      .trim();
     if (!line) continue;
     const parts = line
       .split(separator)
       .map((part) => part.trim())
       .filter(Boolean);
     if (parts.length < 2) {
-      invalidLines.push(rawLine.trim());
+      // Только английское слово без перевода — перевод подставится автоматически.
+      const english = line.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+      if (/^[A-Za-z][A-Za-z' -]*$/.test(english)) {
+        drafts.push({ english, transcription: '', translations: '', association: '', example: '', related: '', tag });
+      } else {
+        invalidLines.push(rawLine.trim());
+      }
       continue;
     }
     drafts.push({
