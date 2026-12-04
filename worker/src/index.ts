@@ -7,6 +7,7 @@ import Anthropic from '@anthropic-ai/sdk';
  * POST /associations  { words: [{ english, translations }] }  →  { associations: [{ english, association }] }
  * GET  /shared/:profile  →  { words: SharedWord[], updatedAt }   — слова, которыми делится профиль
  * PUT  /shared/:profile  { words: SharedWord[] }                  — обновить свой список
+ * POST /details  { words: [{ english, translations }] }  →  { details: [{ english, transcription, example }] }
  */
 
 interface Env {
@@ -125,6 +126,70 @@ const OUTPUT_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+const DETAILS_PROMPT = `Ты помогаешь русскоязычным студентам (уровень B1–C2) учить английские слова.
+
+Для каждого слова или фразы из списка верни:
+- transcription — британская транскрипция IPA в слешах, например /rɪˈlʌktənt/ (для фразы — всей фразы целиком);
+- example — одно естественное английское предложение (8–16 слов), которое ясно показывает значение, указанное в переводе.
+  Слово или фразу нужно использовать ровно в том написании, как в поле english (без изменения формы), чтобы его можно было вырезать из предложения для упражнения с пропуском.
+
+Верни результат для каждого слова, в том же порядке и с тем же написанием english.`;
+
+const DETAILS_SCHEMA = {
+  type: 'object',
+  properties: {
+    details: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          english: { type: 'string' },
+          transcription: { type: 'string' },
+          example: { type: 'string' },
+        },
+        required: ['english', 'transcription', 'example'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['details'],
+  additionalProperties: false,
+} as const;
+
+/** POST /details { words: [{ english, translations }] } → { details: [{ english, transcription, example }] } */
+async function handleDetails(request: Request, env: Env, cors: Record<string, string>): Promise<Response> {
+  let words: WordIn[] | null;
+  try {
+    words = parseWords(await request.json());
+  } catch {
+    words = null;
+  }
+  if (!words) return json({ error: 'bad_request', max_words: MAX_WORDS }, 400, cors);
+
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+  const list = words.map((w, i) => `${i + 1}. ${w.english}${w.translations ? ` — ${w.translations}` : ''}`).join('\n');
+  try {
+    const response = await client.beta.messages.create({
+      model: 'claude-opus-5-5',
+      max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: DETAILS_PROMPT,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: DETAILS_SCHEMA } },
+      messages: [{ role: 'user', content: `Слова:\n${list}` }],
+    });
+    if (response.stop_reason === 'refusal') return json({ details: [] }, 200, cors);
+    const text = response.content.find((b) => b.type === 'text');
+    if (!text || text.type !== 'text') return json({ error: 'empty_response' }, 502, cors);
+    const parsed = JSON.parse(text.text) as { details: Array<{ english: string; transcription: string; example: string }> };
+    return json({ details: parsed.details }, 200, cors);
+  } catch (err) {
+    console.error('details failed:', err instanceof Error ? `${err.name}: ${err.message}` : String(err));
+    if (err instanceof Anthropic.RateLimitError) return json({ error: 'rate_limited' }, 429, cors);
+    return json({ error: 'internal' }, 500, cors);
+  }
+}
+
 function corsHeaders(origin: string | null, env: Env): Record<string, string> {
   const allowed = env.ALLOWED_ORIGINS.split(',').map((s) => s.trim());
   const headers: Record<string, string> = {
@@ -170,6 +235,10 @@ export default {
     if (sharedMatch) {
       if (!cors['Access-Control-Allow-Origin']) return json({ error: 'forbidden_origin' }, 403, cors);
       return handleShared(request, env, sharedMatch[1], cors);
+    }
+    if (url.pathname === '/details' && request.method === 'POST') {
+      if (!cors['Access-Control-Allow-Origin']) return json({ error: 'forbidden_origin' }, 403, cors);
+      return handleDetails(request, env, cors);
     }
     if (url.pathname !== '/associations' || request.method !== 'POST') {
       return json({ error: 'not_found' }, 404, cors);

@@ -5,7 +5,7 @@ import { ProgressTab } from './components/progress/ProgressTab';
 import { TrainingTab } from './components/training/TrainingTab';
 import { StoreProvider } from './context/StoreContext';
 import { useAutoAssociations } from './hooks/useAutoAssociations';
-import { useAutoTranscriptions } from './hooks/useAutoTranscriptions';
+import { useAutoDetails } from './hooks/useAutoDetails';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { usePublishWords } from './hooks/useSharedWords';
 import { useVocabularyStore } from './hooks/useVocabularyStore';
@@ -69,7 +69,7 @@ interface WorkspaceProps {
 /** Всё состояние одного человека. Перемонтируется при смене профиля (key={profile}). */
 function ProfileWorkspace({ profile, onProfileChange, theme, onToggleTheme }: WorkspaceProps) {
   const store = useVocabularyStore(profile);
-  useAutoTranscriptions(store.words, store.updateWord);
+  useAutoDetails(profile, store.words, store.updateWord);
   useAutoAssociations(store.words, store.updateWord);
   usePublishWords(profile, store.words);
   const [tab, setTab] = useState<TabId>('dictionary');

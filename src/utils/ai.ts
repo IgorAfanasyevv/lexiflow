@@ -45,3 +45,36 @@ export async function fetchAssociation(english: string, translations: string): P
   const map = await fetchAssociations([{ english, translations }]);
   return map.get(english.trim().toLowerCase()) ?? null;
 }
+
+export interface WordDetails {
+  transcription: string;
+  example: string;
+}
+
+/** Транскрипция и пример-предложение от Claude. Map: english (в нижнем регистре) → детали. Ошибки не бросает. */
+export async function fetchDetails(words: readonly AssociationRequest[]): Promise<Map<string, WordDetails>> {
+  const result = new Map<string, WordDetails>();
+  if (!aiEnabled() || !words.length) return result;
+  for (let i = 0; i < words.length; i += BATCH) {
+    const chunk = words.slice(i, i + BATCH);
+    try {
+      const res = await fetch(`${AI_ENDPOINT}/details`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ words: chunk }),
+      });
+      if (!res.ok) continue;
+      const data = (await res.json()) as { details?: Array<{ english?: unknown; transcription?: unknown; example?: unknown }> };
+      for (const d of data.details ?? []) {
+        if (typeof d.english !== 'string') continue;
+        result.set(d.english.trim().toLowerCase(), {
+          transcription: typeof d.transcription === 'string' ? d.transcription.trim() : '',
+          example: typeof d.example === 'string' ? d.example.trim() : '',
+        });
+      }
+    } catch {
+      /* сеть недоступна — попробуем в следующий раз */
+    }
+  }
+  return result;
+}
