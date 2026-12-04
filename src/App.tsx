@@ -4,6 +4,7 @@ import { DictionaryTab } from './components/dictionary/DictionaryTab';
 import { ProgressTab } from './components/progress/ProgressTab';
 import { TrainingTab } from './components/training/TrainingTab';
 import { StoreProvider } from './context/StoreContext';
+import { useAutoAssociations } from './hooks/useAutoAssociations';
 import { useAutoTranscriptions } from './hooks/useAutoTranscriptions';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useVocabularyStore } from './hooks/useVocabularyStore';
@@ -68,6 +69,7 @@ interface WorkspaceProps {
 function ProfileWorkspace({ profile, onProfileChange, theme, onToggleTheme }: WorkspaceProps) {
   const store = useVocabularyStore(profile);
   useAutoTranscriptions(store.words, store.updateWord);
+  useAutoAssociations(store.words, store.updateWord);
   const [tab, setTab] = useState<TabId>('dictionary');
   const [session, setSession] = useState<SessionConfig | null>(null);
   const [presetFilter, setPresetFilter] = useState<WordFilter | null>(null);
