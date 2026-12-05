@@ -6,6 +6,13 @@
   html {
     -webkit-tap-highlight-color: transparent;
   }
+  /* Полосы фильтров с горизонтальной прокруткой — без видимого скроллбара */
+  .scroll-strip {
+    scrollbar-width: none;
+  }
+  .scroll-strip::-webkit-scrollbar {
+    display: none;
+  }
   body {
     @apply min-h-screen bg-slate-100 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -17,7 +24,7 @@
     @apply rounded-2xl border border-slate-300 bg-white shadow-card dark:border-slate-800 dark:bg-slate-900;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition
+    @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition md:min-h-0
       focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2
       focus-visible:ring-offset-white disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-offset-slate-900;
   }
@@ -40,7 +47,7 @@
     @apply btn bg-amber-500 text-white hover:bg-amber-400;
   }
   .icon-btn {
-    @apply inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100
+    @apply inline-flex h-10 w-10 items-center md:h-8 md:w-8 justify-center rounded-lg text-slate-500 transition hover:bg-slate-100
       hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100;
   }
   .input {
@@ -62,7 +69,7 @@
     @apply inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800;
   }
   .seg-item {
-    @apply rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:text-slate-900
+    @apply min-h-[36px] rounded-lg px-3 py-1.5 md:min-h-0 text-sm font-medium text-slate-600 transition hover:text-slate-900
       dark:text-slate-300 dark:hover:text-white;
   }
   .seg-item-active {

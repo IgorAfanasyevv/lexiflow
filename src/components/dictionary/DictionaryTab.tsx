@@ -169,10 +169,10 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
           <button type="button" className="btn-secondary" onClick={() => setBulkOpen(true)}>
             <ListPlus className="h-4 w-4" /> Импорт списком
           </button>
-          <button type="button" className="btn-secondary col-span-2 lg:col-span-1" onClick={() => setPhotoOpen(true)}>
+          <button type="button" className="btn-secondary" onClick={() => setPhotoOpen(true)}>
             <Camera className="h-4 w-4" /> Слова с фото
           </button>
-          <button type="button" className="btn-secondary relative col-span-2 lg:col-span-1" onClick={() => setSharedOpen(true)}>
+          <button type="button" className="btn-secondary relative whitespace-nowrap" onClick={() => setSharedOpen(true)}>
             <Users className="h-4 w-4" /> Слова {other.nameGenitive} {other.emoji}
             {freshFromOther > 0 && (
               <span className="ml-1 rounded-full bg-emerald-500 px-2 py-0.5 text-xs font-semibold text-white">
@@ -260,7 +260,7 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
                 key={s}
                 type="button"
                 onClick={() => setStatusFilter(s)}
-                className={`chip border py-1 transition ${
+                className={`chip min-h-[34px] border py-1 transition sm:min-h-0 ${
                   statusFilter === s
                     ? 'border-indigo-500 bg-indigo-600 text-white'
                     : 'border-slate-200 text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:text-slate-300'
@@ -272,7 +272,7 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
             ))}
             <span className="mx-1 hidden w-px bg-slate-200 sm:block dark:bg-slate-700" />
             <select
-              className="input w-auto py-1 text-xs"
+              className="input min-h-[34px] w-auto py-1 text-xs sm:min-h-0"
               value={tagFilter}
               onChange={(e) => {
                 const v = e.target.value;

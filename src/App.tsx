@@ -110,7 +110,7 @@ function ProfileWorkspace({ profile, onProfileChange, theme, onToggleTheme }: Wo
         profile={profile}
         onProfileChange={onProfileChange}
       />
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-4 sm:px-6 md:py-6">
         {tab === 'dictionary' && <DictionaryTab details={details} />}
         {tab === 'grammar' && <GrammarTab extra={grammar.items} />}
         {tab === 'training' && (
@@ -123,7 +123,8 @@ function ProfileWorkspace({ profile, onProfileChange, theme, onToggleTheme }: Wo
         )}
         {tab === 'progress' && <ProgressTab onDrill={drill} />}
       </main>
-      <footer className="pb-8 text-center text-xs text-slate-400">
+      {/* На телефоне снизу закреплена панель разделов — оставляем под неё место */}
+      <footer className="px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-center text-xs text-slate-400 md:pb-8">
         Данные хранятся локально в этом браузере, отдельно для каждого профиля · сделайте резервную копию в «Моём словаре»
       </footer>
     </StoreProvider>

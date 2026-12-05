@@ -32,7 +32,7 @@ interface SpeakButtonProps {
 
 export function SpeakButton({ text, title, size = 'md', className = '', slow = false }: SpeakButtonProps) {
   const { speak, supported } = useSpeech();
-  const box = size === 'sm' ? 'h-7 w-7' : size === 'lg' ? 'h-11 w-11' : 'h-9 w-9';
+  const box = size === 'sm' ? 'h-9 w-9 md:h-7 md:w-7' : size === 'lg' ? 'h-11 w-11' : 'h-9 w-9';
   const icon = size === 'sm' ? 'h-4 w-4' : size === 'lg' ? 'h-6 w-6' : 'h-5 w-5';
   const label = title ?? (slow ? 'Медленно' : 'Озвучить');
   const Icon = slow ? Snail : Volume2;
@@ -210,14 +210,14 @@ export function StatTile({
   accent?: string;
 }) {
   return (
-    <div className="card flex items-center gap-3 p-4">
-      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${accent}`}>
+    <div className="card flex flex-col items-start gap-2 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
+      <div className={`flex h-9 w-9 shrink-0 sm:h-10 sm:w-10 items-center justify-center rounded-xl ${accent}`}>
         <Icon className="h-5 w-5" />
       </div>
       <div className="min-w-0">
-        <div className="truncate text-xs font-medium text-slate-500 dark:text-slate-400">{label}</div>
+        <div className="text-xs font-medium leading-snug text-slate-500 sm:truncate dark:text-slate-400">{label}</div>
         <div className="text-xl font-bold leading-tight">{value}</div>
-        {hint && <div className="truncate text-xs text-slate-400">{hint}</div>}
+        {hint && <div className="text-xs leading-snug text-slate-400 sm:truncate">{hint}</div>}
       </div>
     </div>
   );

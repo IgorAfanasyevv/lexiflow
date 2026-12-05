@@ -66,7 +66,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-medium transition ${
+      className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-medium transition md:min-h-0 ${
         active
           ? 'border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500'
           : 'border-slate-300 bg-white text-slate-600 hover:border-indigo-400 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500'
@@ -88,9 +88,9 @@ function GrammarCard({ item, srsLevel }: { item: GrammarWord; srsLevel: SRSLevel
 
   return (
     <article className="card flex flex-col gap-3 p-4">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-2">
+          <div className="flex flex-wrap items-center gap-x-1 sm:gap-x-2">
             <h3 className="text-lg font-bold">{item.word}</h3>
             <SpeakButton text={item.word} size="sm" />
             <SpeakButton text={item.word} size="sm" slow />
@@ -98,7 +98,7 @@ function GrammarCard({ item, srsLevel }: { item: GrammarWord; srsLevel: SRSLevel
           <div className="text-sm text-slate-500 dark:text-slate-400">{item.transcription}</div>
           {srsLevel !== null && <Stars level={srsLevel} className="mt-1" />}
         </div>
-        <div className="flex shrink-0 flex-wrap justify-end gap-1">
+        <div className="order-first flex flex-wrap gap-1 sm:order-none sm:shrink-0 sm:justify-end">
           <span className="chip bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">{item.subCategory}</span>
           <span className={`chip ${LEVEL_STYLE[item.level]}`}>{item.level}</span>
         </div>
@@ -186,7 +186,7 @@ export function GrammarTab({ extra }: { extra: readonly GrammarWord[] }) {
               Слова-связки, предлоги, наречия степени и маркеры речи, которые делают английский естественным
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
             <button
               type="button"
               className="btn-secondary"
@@ -194,16 +194,18 @@ export function GrammarTab({ extra }: { extra: readonly GrammarWord[] }) {
               disabled={filtered.length === 0}
               title="Умные карточки по словам, которые сейчас показаны: новые и те, что пора повторить"
             >
-              <Layers className="h-4 w-4" /> Умные карточки
+              <Layers className="h-4 w-4 shrink-0" /> <span className="sm:hidden">Карточки</span>
+              <span className="hidden sm:inline">Умные карточки</span>
               {dueCount > 0 && <span className="rounded-full bg-indigo-600 px-1.5 text-xs text-white">{dueCount}</span>}
             </button>
             <button type="button" className="btn-primary" onClick={() => setQuizOpen(true)}>
-              <Dumbbell className="h-4 w-4" /> Тренировать: {quizTitle.toLowerCase()}
+              <Dumbbell className="h-4 w-4" /> <span className="sm:hidden">Квиз</span>
+              <span className="hidden sm:inline">Тренировать: {quizTitle.toLowerCase()}</span>
             </button>
           </div>
         </div>
 
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        <div className="scroll-strip -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-1 sm:px-1">
           <Chip active={category === 'all'} onClick={() => setCategory('all')}>
             Все <span className="opacity-70">{countFor('all')}</span>
           </Chip>
@@ -232,7 +234,7 @@ export function GrammarTab({ extra }: { extra: readonly GrammarWord[] }) {
                 type="button"
                 onClick={() => setLevel(l.id)}
                 aria-pressed={level === l.id}
-                className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                className={`min-h-[36px] flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-sm font-medium transition sm:px-3 md:min-h-0 ${
                   level === l.id
                     ? 'bg-white text-indigo-700 shadow-sm dark:bg-slate-700 dark:text-indigo-300'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'

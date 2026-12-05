@@ -119,8 +119,8 @@ export function SessionRunner({ config, saved, onSave, onExit, onRestart }: Sess
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <button type="button" className="btn-ghost -ml-2 px-2" onClick={onExit}>
           <ArrowLeft className="h-4 w-4" /> Режимы
         </button>
@@ -143,7 +143,7 @@ export function SessionRunner({ config, saved, onSave, onExit, onRestart }: Sess
           <span className="chip bg-emerald-50 py-1 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">✓ {tally.correct}</span>
           <span className="chip bg-coral-50 py-1 text-coral-700 dark:bg-coral-500/10 dark:text-coral-300">✗ {tally.wrong}</span>
           <button type="button" className="btn-secondary px-3 py-1.5" onClick={handleFinish} title="Завершить сессию">
-            <Flag className="h-4 w-4" /> <span className="hidden sm:inline">Завершить</span>
+            <Flag className="h-4 w-4" /> Завершить
           </button>
         </div>
       </div>
