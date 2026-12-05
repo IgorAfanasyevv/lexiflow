@@ -1,15 +1,63 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Brain, CalendarClock, Play, Tag, TriangleAlert, X } from 'lucide-react';
+import { BookOpen, Brain, CalendarClock, History, Play, StepForward, Tag, TriangleAlert, X } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { WORD_TAGS, type SessionConfig, type TrainingMode, type WordFilter, type WordTag } from '../../types';
 import { eligibleForMode, filterWords, OPTION_MODES, prepareSessionWords } from '../../utils/learningHelpers';
 import { isWordTag } from '../../utils/validators';
+import type { SavedSession } from '../../hooks/useSavedSessions';
 import { MODE_INFO, MODE_ORDER } from './modeTypes';
 
 interface TrainingSetupProps {
   presetFilter: WordFilter | null;
   onPresetConsumed: () => void;
   onStart: (config: SessionConfig) => void;
+  /** Незавершённые тренировки, новые первыми. */
+  saved: SavedSession[];
+  onResume: (session: SavedSession) => void;
+  onDiscard: (session: SavedSession) => void;
+}
+
+/** «Пройдено 4 из 10» или для бесконечных режимов — число ответов. */
+function savedProgress(s: SavedSession): string {
+  const answered = s.tally.correct + s.tally.wrong;
+  if (MODE_INFO[s.mode]?.endless) return `ответов: ${answered}`;
+  return `пройдено ${s.doneIds.length} из ${s.wordIds.length}`;
+}
+
+function SavedSessions({ items, onResume, onDiscard }: { items: SavedSession[]; onResume: (s: SavedSession) => void; onDiscard: (s: SavedSession) => void }) {
+  if (!items.length) return null;
+  return (
+    <section className="card space-y-3 p-5">
+      <h2 className="flex items-center gap-2 font-semibold">
+        <History className="h-5 w-5 text-indigo-500" /> Незавершённые тренировки
+      </h2>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {items.map((s) => {
+          const Icon = MODE_INFO[s.mode]?.icon ?? Play;
+          return (
+            <div key={s.id} className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 dark:border-slate-700">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300">
+                <Icon className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold">{s.title}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {savedProgress(s)} · <span className="text-emerald-600 dark:text-emerald-400">✓ {s.tally.correct}</span>{' '}
+                  <span className="text-coral-600 dark:text-coral-400">✗ {s.tally.wrong}</span>
+                </div>
+              </div>
+              <button type="button" className="btn-primary px-3 py-1.5" onClick={() => onResume(s)}>
+                <StepForward className="h-4 w-4" /> Продолжить
+              </button>
+              <button type="button" className="icon-btn h-8 w-8" onClick={() => onDiscard(s)} aria-label="Удалить незавершённую тренировку" title="Удалить">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 const SIZES: ReadonlyArray<{ value: number; label: string }> = [
@@ -18,7 +66,7 @@ const SIZES: ReadonlyArray<{ value: number; label: string }> = [
   { value: 0, label: 'Все' },
 ];
 
-export function TrainingSetup({ presetFilter, onPresetConsumed, onStart }: TrainingSetupProps) {
+export function TrainingSetup({ presetFilter, onPresetConsumed, onStart, saved, onResume, onDiscard }: TrainingSetupProps) {
   const { words } = useStore();
   const [filter, setFilter] = useState<WordFilter>(presetFilter ?? { kind: 'all' });
   const [tag, setTag] = useState<WordTag>('Linking Words');
@@ -63,8 +111,11 @@ export function TrainingSetup({ presetFilter, onPresetConsumed, onStart }: Train
     { f: { kind: 'tag', tag }, label: 'По тегу', count: counts.tag, icon: Tag },
   ];
 
+  const savedForMode = saved.find((s) => s.mode === mode && !s.timeLimitSec);
+
   return (
     <div className="space-y-6">
+      <SavedSessions items={saved} onResume={onResume} onDiscard={onDiscard} />
       <section className="card p-5">
         <h2 className="mb-3 font-semibold">1. Какие слова тренируем?</h2>
         {filter.kind === 'custom' && (
@@ -195,9 +246,16 @@ export function TrainingSetup({ presetFilter, onPresetConsumed, onStart }: Train
             </p>
           )}
         </div>
-        <button type="button" className="btn-primary px-6 py-3 text-base" onClick={start} disabled={!canStart}>
-          <Play className="h-5 w-5" /> Начать тренировку
-        </button>
+        <div className="flex flex-col gap-2 sm:items-end">
+          {savedForMode && (
+            <button type="button" className="btn-secondary px-6 py-3 text-base" onClick={() => onResume(savedForMode)}>
+              <StepForward className="h-5 w-5" /> Продолжить ({savedProgress(savedForMode)})
+            </button>
+          )}
+          <button type="button" className="btn-primary px-6 py-3 text-base" onClick={start} disabled={!canStart}>
+            <Play className="h-5 w-5" /> {savedForMode ? 'Начать заново' : 'Начать тренировку'}
+          </button>
+        </div>
       </section>
     </div>
   );

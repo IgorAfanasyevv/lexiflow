@@ -17,7 +17,7 @@ interface Question {
 }
 
 /** Режим 5. Блиц-спринт на 60 секунд: 3 жизни, комбо ×2/×3. */
-export function BlitzMode({ words, pool, onAnswer, onFinish }: ModeProps) {
+export function BlitzMode({ words, pool, onAnswer, onFinish, resumeState, onStateChange }: ModeProps) {
   const { stats, updateRecord } = useStore();
   const [recordAtStart] = useState(stats.blitzRecord);
 
@@ -32,10 +32,10 @@ export function BlitzMode({ words, pool, onAnswer, onFinish }: ModeProps) {
 
   const [started, setStarted] = useState(false);
   const [question, setQuestion] = useState<Question>(() => makeQuestion());
-  const [timeLeft, setTimeLeft] = useState(DURATION_SEC);
-  const [lives, setLives] = useState(LIVES);
-  const [combo, setCombo] = useState(0);
-  const [score, setScore] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(resumeState?.timeLeft ?? DURATION_SEC);
+  const [lives, setLives] = useState(resumeState?.lives ?? LIVES);
+  const [combo, setCombo] = useState(resumeState?.combo ?? 0);
+  const [score, setScore] = useState(resumeState?.score ?? 0);
   const [picked, setPicked] = useState<number | null>(null);
   const [lastGain, setLastGain] = useState<number | null>(null);
   const timeoutRef = useRef<number | null>(null);
@@ -46,6 +46,11 @@ export function BlitzMode({ words, pool, onAnswer, onFinish }: ModeProps) {
     const id = window.setInterval(() => setTimeLeft((t) => Math.max(0, t - 1)), 1000);
     return () => window.clearInterval(id);
   }, [started, ended]);
+
+  // Сохраняем таймер, жизни, комбо и очки, чтобы после выхода продолжить с того же места
+  useEffect(() => {
+    if (started) onStateChange?.({ timeLeft, lives, combo, score });
+  }, [started, timeLeft, lives, combo, score]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!ended) return;
@@ -110,8 +115,13 @@ export function BlitzMode({ words, pool, onAnswer, onFinish }: ModeProps) {
             </>
           )}
         </p>
+        {resumeState && (
+          <p className="text-sm font-medium text-indigo-700 dark:text-indigo-300">
+            Продолжение: осталось {timeLeft} с · жизней {lives} · очков {score}
+          </p>
+        )}
         <button type="button" className="btn-primary px-8 py-3 text-base" onClick={() => setStarted(true)} autoFocus>
-          <Play className="h-5 w-5" /> Старт (Enter)
+          <Play className="h-5 w-5" /> {resumeState ? 'Продолжить (Enter)' : 'Старт (Enter)'}
         </button>
       </div>
     );

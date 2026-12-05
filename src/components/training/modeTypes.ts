@@ -1,5 +1,6 @@
 import { CloudFog, Headphones, HeartPulse, Keyboard, Layers, Mic, Shuffle, TextCursorInput, Zap, type LucideIcon } from 'lucide-react';
 import type { AnswerEvent, TrainingMode, WordItem } from '../../types';
+import type { ModeState } from '../../hooks/useSavedSessions';
 
 /** Общие пропсы всех режимов тренировки. */
 export interface ModeProps {
@@ -9,6 +10,10 @@ export interface ModeProps {
   pool: WordItem[];
   onAnswer: (event: AnswerEvent) => void;
   onFinish: () => void;
+  /** Сохранённое внутреннее состояние режима (блиц, выживание) — продолжить с того же места. */
+  resumeState?: ModeState;
+  /** Режим сообщает своё внутреннее состояние, чтобы его можно было сохранить. */
+  onStateChange?: (state: ModeState) => void;
 }
 
 export interface ModeInfo {

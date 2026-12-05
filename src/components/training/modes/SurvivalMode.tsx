@@ -17,7 +17,7 @@ interface Question {
 }
 
 /** Режим 6. «Выживание»: без таймера, ошибка обнуляет серию. */
-export function SurvivalMode({ words, pool, onAnswer }: ModeProps) {
+export function SurvivalMode({ words, pool, onAnswer, resumeState, onStateChange }: ModeProps) {
   const { stats, updateRecord } = useStore();
   const { speak } = useSpeech();
   const [recordAtStart] = useState(stats.survivalRecord);
@@ -34,8 +34,8 @@ export function SurvivalMode({ words, pool, onAnswer }: ModeProps) {
   );
 
   const [question, setQuestion] = useState<Question>(() => makeQuestion());
-  const [streak, setStreak] = useState(0);
-  const [bestRun, setBestRun] = useState(0);
+  const [streak, setStreak] = useState(resumeState?.streak ?? 0);
+  const [bestRun, setBestRun] = useState(resumeState?.bestRun ?? 0);
   const [picked, setPicked] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const [round, setRound] = useState(0);
@@ -47,6 +47,11 @@ export function SurvivalMode({ words, pool, onAnswer }: ModeProps) {
     },
     [],
   );
+
+  // Сохраняем серию, чтобы после выхода из режима она не обнулилась
+  useEffect(() => {
+    if (streak > 0 || bestRun > 0 || resumeState) onStateChange?.({ streak, bestRun });
+  }, [streak, bestRun]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const advance = (): void => {
     setPicked(null);

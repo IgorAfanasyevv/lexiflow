@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState, type ComponentType } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { ArrowLeft, Clock, Flag, RotateCcw, Trophy } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import type { AnswerEvent, SessionConfig, SessionResult, TrainingMode } from '../../types';
 import { percent } from '../../utils/statsHelpers';
+import type { ModeState, SavedSession } from '../../hooks/useSavedSessions';
 import { MODE_INFO, type ModeProps } from './modeTypes';
 import { AnagramMode } from './modes/AnagramMode';
 import { BlitzMode } from './modes/BlitzMode';
@@ -28,21 +29,66 @@ const MODE_COMPONENTS: Readonly<Record<TrainingMode, ComponentType<ModeProps>>> 
 
 interface SessionRunnerProps {
   config: SessionConfig;
+  /** Сохранённый прогресс этой же сессии (тот же id) — продолжаем с него. */
+  saved: SavedSession | null;
+  /** Сохранить прогресс (null — сессия завершена, сохранение больше не нужно). */
+  onSave: (session: SavedSession | null) => void;
   onExit: () => void;
   onRestart: () => void;
 }
 
 const formatTime = (sec: number): string => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
-export function SessionRunner({ config, onExit, onRestart }: SessionRunnerProps) {
+export function SessionRunner({ config, saved, onSave, onExit, onRestart }: SessionRunnerProps) {
   const { words: allWords, recordAnswer } = useStore();
   const [pool] = useState(() => allWords);
-  const [tally, setTally] = useState<SessionResult>({ correct: 0, wrong: 0, score: 0 });
-  const [finished, setFinished] = useState(false);
-  const [timeLeft, setTimeLeft] = useState<number | null>(config.timeLimitSec ?? null);
+  // Снимок сохранения на момент входа: дальше сессия живёт своим состоянием
+  const [resume] = useState(() => (saved && saved.id === config.id ? saved : null));
+  const [modeWords] = useState(() =>
+    resume ? config.words.filter((w) => !resume.doneIds.includes(w.id)) : config.words,
+  );
+  const doneIds = useRef(new Set<string>(resume?.doneIds ?? []));
+  const modeState = useRef<ModeState | undefined>(resume?.modeState);
+  const [tally, setTally] = useState<SessionResult>(resume?.tally ?? { correct: 0, wrong: 0, score: 0 });
+  const [finished, setFinished] = useState(() => !MODE_INFO[config.mode].endless && modeWords.length === 0);
+  const [timeLeft, setTimeLeft] = useState<number | null>(resume ? resume.timeLeft : (config.timeLimitSec ?? null));
+  /** Счётчик изменений внутреннего состояния режима — повод пересохранить. */
+  const [stateVersion, setStateVersion] = useState(0);
+
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
+
+  // Сохраняем прогресс после каждого ответа, тика таймера и изменения состояния режима
+  useEffect(() => {
+    if (finished) {
+      onSaveRef.current(null);
+      return;
+    }
+    const answered = tally.correct + tally.wrong;
+    if (answered === 0 && doneIds.current.size === 0 && !modeState.current) return;
+    onSaveRef.current({
+      id: config.id,
+      mode: config.mode,
+      title: config.title,
+      timeLimitSec: config.timeLimitSec,
+      wordIds: config.words.map((w) => w.id),
+      doneIds: [...doneIds.current],
+      tally,
+      timeLeft,
+      modeState: modeState.current,
+      savedAt: Date.now(),
+    });
+  }, [tally, timeLeft, stateVersion, finished, config]);
+
+  const handleStateChange = useCallback((state: ModeState) => {
+    modeState.current = state;
+    setStateVersion((v) => v + 1);
+  }, []);
 
   const handleAnswer = useCallback(
     (event: AnswerEvent) => {
+      // «Не помню» в карточках возвращает слово в очередь — оно ещё не пройдено
+      if (event.grade !== 'again') doneIds.current.add(event.wordId);
       recordAnswer(event);
       setTally((t) => ({
         correct: t.correct + (event.correct ? 1 : 0),
@@ -101,7 +147,14 @@ export function SessionRunner({ config, onExit, onRestart }: SessionRunnerProps)
           </button>
         </div>
       </div>
-      <Mode words={config.words} pool={pool} onAnswer={handleAnswer} onFinish={handleFinish} />
+      <Mode
+        words={modeWords}
+        pool={pool}
+        onAnswer={handleAnswer}
+        onFinish={handleFinish}
+        resumeState={resume?.modeState}
+        onStateChange={handleStateChange}
+      />
     </div>
   );
 }
