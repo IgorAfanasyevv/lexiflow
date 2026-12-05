@@ -110,7 +110,7 @@ export type RecordKind = 'blitz' | 'survival';
 
 export type Theme = 'light' | 'dark';
 
-export type TabId = 'dictionary' | 'training' | 'progress';
+export type TabId = 'dictionary' | 'grammar' | 'training' | 'progress';
 
 /** Конфигурация запущенной сессии тренировки. */
 export interface SessionConfig {

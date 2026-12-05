@@ -1,4 +1,4 @@
-import { BookMarked, BookOpen, ChartColumn, Dumbbell, Flame, GraduationCap, Moon, Sun, Target, Zap, type LucideIcon } from 'lucide-react';
+import { BookMarked, BookOpen, ChartColumn, Dumbbell, Flame, GraduationCap, Moon, Puzzle, Sun, Target, Zap, type LucideIcon } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { PROFILES, type ProfileId } from '../profiles';
 import type { TabId, Theme } from '../types';
@@ -17,6 +17,7 @@ interface HeaderProps {
 
 const TABS: ReadonlyArray<{ id: TabId; label: string; short: string; icon: LucideIcon }> = [
   { id: 'dictionary', label: 'Мой словарь', short: 'Словарь', icon: BookMarked },
+  { id: 'grammar', label: 'Грамматические слова', short: 'Грамматика', icon: Puzzle },
   { id: 'training', label: 'Тренировка', short: 'Тренировка', icon: Dumbbell },
   { id: 'progress', label: 'Прогресс и аналитика', short: 'Прогресс', icon: ChartColumn },
 ];

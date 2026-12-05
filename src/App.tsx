@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Header } from './components/Header';
 import { DictionaryTab } from './components/dictionary/DictionaryTab';
+import { GrammarTab } from './components/grammar/GrammarTab';
 import { ProgressTab } from './components/progress/ProgressTab';
 import { TrainingTab } from './components/training/TrainingTab';
 import { StoreProvider } from './context/StoreContext';
@@ -109,6 +110,7 @@ function ProfileWorkspace({ profile, onProfileChange, theme, onToggleTheme }: Wo
       />
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
         {tab === 'dictionary' && <DictionaryTab details={details} />}
+        {tab === 'grammar' && <GrammarTab />}
         {tab === 'training' && (
           <TrainingTab
             session={session}
