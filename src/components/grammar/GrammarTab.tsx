@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Check, Dumbbell, Eye, EyeOff, Layers, Plus, Puzzle, Search, SearchX } from 'lucide-react';
+import { Dumbbell, Eye, EyeOff, Layers, Plus, Puzzle, Search, SearchX } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { isGrammarDue, useGrammarProgress } from '../../hooks/useGrammarProgress';
 import type { SRSLevel, WordDraft } from '../../types';
@@ -11,8 +11,8 @@ import {
   type GrammarLevel,
   type GrammarWord,
 } from '../../data/grammarWords';
-import { getWordStatus, normalizeAnswer } from '../../utils/learningHelpers';
-import { EmptyState, SpeakButton, Stars, StatusBadge } from '../ui';
+import { normalizeAnswer } from '../../utils/learningHelpers';
+import { EmptyState, SpeakButton, Stars } from '../ui';
 import { GrammarFlashcards } from './GrammarFlashcards';
 import { GrammarQuiz } from './GrammarQuiz';
 
@@ -135,11 +135,7 @@ function GrammarCard({ item, srsLevel }: { item: GrammarWord; srsLevel: SRSLevel
 
       <div className="mt-auto flex items-center justify-between gap-2 pt-1">
         <span className="text-xs text-slate-500 dark:text-slate-400">{categoryLabel(item.category)}</span>
-        {inDictionary ? (
-          <span className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <Check className="h-4 w-4 text-emerald-500" /> В словаре <StatusBadge status={getWordStatus(inDictionary)} />
-          </span>
-        ) : (
+        {!inDictionary && (
           <button type="button" className="btn-secondary px-3 py-1.5" onClick={addToDictionary}>
             <Plus className="h-4 w-4" /> В словарь
           </button>
