@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, Languages, Lightbulb, Loader2 } from 'lucide-react';
 import { useHotkeys } from '../../../hooks/useHotkeys';
 import { useSpeech } from '../../../hooks/useSpeech';
 import { buildChoices, checkAnswer, createGap, GAP, type GapResult } from '../../../utils/learningHelpers';
 import type { WordItem } from '../../../types';
+import { translate } from '../../../utils/phonetics';
 import { FeedbackBox, HotkeyHint, OptionGrid, ProgressBar } from '../../ui';
 import type { ModeProps } from '../modeTypes';
 
@@ -11,6 +12,23 @@ interface GapItem {
   word: WordItem;
   gap: GapResult;
 }
+
+/** Пропуск с открытыми первыми буквами: «re_____». Пробелы и дефисы видны сразу. */
+function maskAnswer(answer: string, revealed: number): string {
+  let shown = 0;
+  return [...answer]
+    .map((ch) => {
+      if (!/[a-z]/i.test(ch)) return ch;
+      shown += 1;
+      return shown <= revealed ? ch : '_';
+    })
+    .join('');
+}
+
+const letterCount = (answer: string): number => answer.replace(/[^a-z]/gi, '').length;
+
+/** Переводы предложений на время сессии, чтобы не запрашивать одно и то же дважды. */
+const translationCache = new Map<string, string>();
 
 interface GapResultState {
   correct: boolean;
@@ -29,9 +47,16 @@ export function GapFillMode({ words, pool, onAnswer, onFinish }: ModeProps) {
     [words],
   );
   const [index, setIndex] = useState(0);
+  const indexRef = useRef(0);
+  indexRef.current = index;
   const [inputMode, setInputMode] = useState<'choice' | 'type'>('choice');
   const [input, setInput] = useState('');
   const [result, setResult] = useState<GapResultState | null>(null);
+  /** 0 — подсказок нет; дальше каждая подсказка открывает ещё одну букву. */
+  const [hints, setHints] = useState(0);
+  const [showTranslation, setShowTranslation] = useState(false);
+  const [translation, setTranslation] = useState<string | null>(null);
+  const [translating, setTranslating] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const { speak } = useSpeech();
 
@@ -46,10 +71,48 @@ export function GapFillMode({ words, pool, onAnswer, onFinish }: ModeProps) {
     if (e.key === 'Enter' && result) {
       e.preventDefault();
       next();
+    } else if (e.code === 'KeyH') {
+      e.preventDefault();
+      takeHint();
+    } else if (e.code === 'KeyT') {
+      e.preventDefault();
+      toggleTranslation();
     }
   });
 
   if (!item || !choices) return null;
+
+  const maxHints = letterCount(item.gap.answer);
+
+  function takeHint(): void {
+    if (result || !item) return;
+    setHints((h) => Math.min(h + 1, maxHints));
+  }
+
+  function toggleTranslation(): void {
+    if (!item) return;
+    if (showTranslation) {
+      setShowTranslation(false);
+      return;
+    }
+    setShowTranslation(true);
+    const sentence = item.word.example;
+    const cached = translationCache.get(sentence);
+    if (cached) {
+      setTranslation(cached);
+      return;
+    }
+    setTranslating(true);
+    void translate(sentence, 'en', 'ru').then((tr) => {
+      const text = tr?.main ?? null;
+      if (text) translationCache.set(sentence, text);
+      // Пользователь мог уже перейти к следующему предложению
+      if (items[indexRef.current]?.word.example === sentence) {
+        setTranslation(text);
+        setTranslating(false);
+      }
+    });
+  }
 
   const answer = (correct: boolean, picked: number | null, typo = false): void => {
     if (result) return;
@@ -58,7 +121,8 @@ export function GapFillMode({ words, pool, onAnswer, onFinish }: ModeProps) {
       wordId: item.word.id,
       correct,
       direction: inputMode === 'type' ? 'ru-en' : 'other',
-      points: correct ? (inputMode === 'type' ? 15 : 10) : 0,
+      // Каждая открытая буква снижает очки, но не ниже 2
+      points: correct ? Math.max(2, (inputMode === 'type' ? 15 : 10) - hints * 3) : 0,
     });
     speak(item.word.example);
   };
@@ -72,6 +136,10 @@ export function GapFillMode({ words, pool, onAnswer, onFinish }: ModeProps) {
     setIndex((i) => i + 1);
     setInput('');
     setResult(null);
+    setHints(0);
+    setShowTranslation(false);
+    setTranslation(null);
+    setTranslating(false);
   };
 
   const submitTyped = (e: FormEvent): void => {
@@ -129,10 +197,49 @@ export function GapFillMode({ words, pool, onAnswer, onFinish }: ModeProps) {
                 : 'border-indigo-400 text-indigo-400'
             }`}
           >
-            {result ? item.gap.answer : '______'}
+            {result ? item.gap.answer : hints > 0 ? maskAnswer(item.gap.answer, hints - 1) : '______'}
           </span>
           {after}
         </p>
+
+        {hints > 0 && !result && (
+          <p className="-mt-3 flex items-start justify-center gap-1.5 text-center text-sm text-amber-700 dark:text-amber-300">
+            <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              Букв: {maxHints}
+              {item.word.association && hints >= 2 && <> · {item.word.association}</>}
+            </span>
+          </p>
+        )}
+
+        {showTranslation && (
+          <p className="-mt-3 flex items-start justify-center gap-1.5 rounded-xl bg-slate-50 px-3 py-2 text-center text-sm text-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
+            <Languages className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
+            {translating ? (
+              <span className="flex items-center gap-1.5">
+                <Loader2 className="h-4 w-4 animate-spin" /> Перевожу…
+              </span>
+            ) : (
+              <span>{translation ?? 'Не удалось получить перевод — проверьте интернет.'}</span>
+            )}
+          </p>
+        )}
+
+        <div className="flex flex-wrap justify-center gap-2">
+          <button
+            type="button"
+            className="btn-ghost text-amber-600 dark:text-amber-400"
+            onClick={takeHint}
+            disabled={result !== null || hints >= maxHints}
+            title="Каждая подсказка открывает ещё одну букву (очков за ответ меньше)"
+          >
+            <Lightbulb className="h-4 w-4" />
+            {hints === 0 ? 'Подсказка' : hints >= maxHints ? 'Больше подсказок нет' : 'Ещё буква'}
+          </button>
+          <button type="button" className="btn-ghost text-indigo-600 dark:text-indigo-400" onClick={toggleTranslation}>
+            <Languages className="h-4 w-4" /> {showTranslation ? 'Скрыть перевод' : 'Перевод предложения'}
+          </button>
+        </div>
 
         {inputMode === 'choice' ? (
           <OptionGrid
@@ -188,6 +295,8 @@ export function GapFillMode({ words, pool, onAnswer, onFinish }: ModeProps) {
         items={[
           ['1–4', 'выбрать вариант'],
           ['Enter', 'проверить / далее'],
+          ['H', 'подсказка'],
+          ['T', 'перевод'],
         ]}
       />
     </div>
