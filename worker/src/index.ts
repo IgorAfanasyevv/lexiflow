@@ -8,6 +8,7 @@ import Anthropic from '@anthropic-ai/sdk';
  * GET  /shared/:profile  →  { words: SharedWord[], updatedAt }   — слова, которыми делится профиль
  * PUT  /shared/:profile  { words: SharedWord[] }                  — обновить свой список
  * POST /details  { words: [{ english, translations }] }  →  { details: [{ english, transcription, example, related }] }
+ * POST /grammar  { words: [{ english, translations }] }  →  { items: [{ english, category, subCategory, level, … }] } — разбор служебных слов
  */
 
 interface Env {
@@ -194,6 +195,90 @@ async function handleDetails(request: Request, env: Env, cors: Record<string, st
   }
 }
 
+const GRAMMAR_PROMPT = `Ты помогаешь русскоязычным студентам (уровень B1–C2) учить английские служебные слова.
+
+Для каждого слова или фразы из списка реши, грамматическое (служебное) ли оно, и если да — к какой категории относится:
+- linking — слова-связки и союзы (however, although, therefore, unless, whereas, so that…);
+- degree — наречия степени и усилители (slightly, fairly, utterly, hardly, too, enough…);
+- stance — вводные слова и оценка говорящего (apparently, frankly, obviously, in fact…);
+- time — маркеры времени и порядка (meanwhile, eventually, until, since, yet, as soon as…);
+- prepositions — предлоги и предложные обороты (according to, due to, instead of, in terms of…);
+- quantifiers — слова количества (neither, several, a few, plenty of, most of…);
+- focus — слова фокуса и ограничения (merely, solely, even, especially, only, at least…).
+Обычная лексика (существительные, глаголы, фразовые глаголы, прилагательные и наречия образа действия с предметным значением) — НЕ грамматическая: category = "none", остальные поля — пустые строки и пустой массив.
+
+Для грамматических заполни (всё, кроме english, exampleEn и distractors, — по-русски):
+- subCategory — смысловая функция в 1–3 словах («Уступка», «Причина», «Небольшая степень»);
+- level — A2, B1, B2 или C1;
+- translation — краткий перевод;
+- grammarNote — одно короткое правило употребления: где стоит, что идёт после, стиль, типичная ошибка;
+- exampleEn — естественное предложение на 7–14 слов, где слово стоит ровно в том написании, как в english, и только один раз;
+- exampleRu — перевод примера;
+- distractors — 3 английских слова или фразы, которые ученики путают с этим словом, но которые в exampleEn НЕ подходят ни по грамматике, ни по смыслу.
+
+Верни результат для каждого слова, в том же порядке и с тем же написанием english.`;
+
+const GRAMMAR_SCHEMA = {
+  type: 'object',
+  properties: {
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          english: { type: 'string' },
+          category: { type: 'string', enum: ['none', 'linking', 'degree', 'stance', 'time', 'prepositions', 'quantifiers', 'focus'] },
+          subCategory: { type: 'string' },
+          level: { type: 'string', enum: ['', 'A2', 'B1', 'B2', 'C1'] },
+          translation: { type: 'string' },
+          grammarNote: { type: 'string' },
+          exampleEn: { type: 'string' },
+          exampleRu: { type: 'string' },
+          distractors: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['english', 'category', 'subCategory', 'level', 'translation', 'grammarNote', 'exampleEn', 'exampleRu', 'distractors'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['items'],
+  additionalProperties: false,
+} as const;
+
+/** POST /grammar { words: [{ english, translations }] } → { items: [{ english, category, …, distractors }] } */
+async function handleGrammar(request: Request, env: Env, cors: Record<string, string>): Promise<Response> {
+  let words: WordIn[] | null;
+  try {
+    words = parseWords(await request.json());
+  } catch {
+    words = null;
+  }
+  if (!words) return json({ error: 'bad_request', max_words: MAX_WORDS }, 400, cors);
+
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+  const list = words.map((w, i) => `${i + 1}. ${w.english}${w.translations ? ` — ${w.translations}` : ''}`).join('\n');
+  try {
+    const response = await client.beta.messages.create({
+      model: 'claude-opus-5-5',
+      max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: GRAMMAR_PROMPT,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: GRAMMAR_SCHEMA } },
+      messages: [{ role: 'user', content: `Слова:\n${list}` }],
+    });
+    if (response.stop_reason === 'refusal') return json({ items: [] }, 200, cors);
+    const text = response.content.find((b) => b.type === 'text');
+    if (!text || text.type !== 'text') return json({ error: 'empty_response' }, 502, cors);
+    const parsed = JSON.parse(text.text) as { items: unknown[] };
+    return json({ items: parsed.items }, 200, cors);
+  } catch (err) {
+    console.error('grammar failed:', err instanceof Error ? `${err.name}: ${err.message}` : String(err));
+    if (err instanceof Anthropic.RateLimitError) return json({ error: 'rate_limited' }, 429, cors);
+    return json({ error: 'internal' }, 500, cors);
+  }
+}
+
 function corsHeaders(origin: string | null, env: Env): Record<string, string> {
   const allowed = env.ALLOWED_ORIGINS.split(',').map((s) => s.trim());
   const headers: Record<string, string> = {
@@ -239,6 +324,10 @@ export default {
     if (sharedMatch) {
       if (!cors['Access-Control-Allow-Origin']) return json({ error: 'forbidden_origin' }, 403, cors);
       return handleShared(request, env, sharedMatch[1], cors);
+    }
+    if (url.pathname === '/grammar' && request.method === 'POST') {
+      if (!cors['Access-Control-Allow-Origin']) return json({ error: 'forbidden_origin' }, 403, cors);
+      return handleGrammar(request, env, cors);
     }
     if (url.pathname === '/details' && request.method === 'POST') {
       if (!cors['Access-Control-Allow-Origin']) return json({ error: 'forbidden_origin' }, 403, cors);

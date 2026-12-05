@@ -94,3 +94,72 @@ export async function fetchDetails(words: readonly AssociationRequest[]): Promis
   }
   return anyOk ? result : null;
 }
+
+export interface GrammarClassification {
+  /** 'none' — обычная лексика, не служебное слово. */
+  category: string;
+  subCategory: string;
+  level: string;
+  translation: string;
+  grammarNote: string;
+  exampleEn: string;
+  exampleRu: string;
+  distractors: string[];
+}
+
+const GRAMMAR_BATCH = 12;
+
+/**
+ * Разбор слов: служебное ли слово и к какой категории грамматики относится.
+ * Возвращает массив в порядке запроса (null — для слова ничего не пришло)
+ * или null, если сервер не ответил вовсе. Ошибки не бросает.
+ */
+export async function fetchGrammar(words: readonly AssociationRequest[]): Promise<Array<GrammarClassification | null> | null> {
+  if (!aiEnabled() || !words.length) return null;
+  const result: Array<GrammarClassification | null> = words.map(() => null);
+  let anyOk = false;
+  const s = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+  for (let i = 0; i < words.length; i += GRAMMAR_BATCH) {
+    const chunk = words.slice(i, i + GRAMMAR_BATCH);
+    try {
+      const res = await fetch(`${AI_ENDPOINT}/grammar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ words: chunk }),
+      });
+      if (!res.ok) continue;
+      const data = (await res.json()) as { items?: Array<Record<string, unknown>> };
+      const list = (data.items ?? []).map((d) => ({
+        english: s(d.english),
+        category: s(d.category) || 'none',
+        subCategory: s(d.subCategory),
+        level: s(d.level),
+        translation: s(d.translation),
+        grammarNote: s(d.grammarNote),
+        exampleEn: s(d.exampleEn),
+        exampleRu: s(d.exampleRu),
+        distractors: Array.isArray(d.distractors) ? d.distractors.map(s).filter(Boolean).slice(0, 3) : [],
+      }));
+      anyOk = true;
+      const byKey = new Map(list.map((d) => [matchKey(d.english), d]));
+      chunk.forEach((w, j) => {
+        const d = byKey.get(matchKey(w.english)) ?? (list.length === chunk.length ? list[j] : undefined);
+        if (d) {
+          result[i + j] = {
+            category: d.category,
+            subCategory: d.subCategory,
+            level: d.level,
+            translation: d.translation,
+            grammarNote: d.grammarNote,
+            exampleEn: d.exampleEn,
+            exampleRu: d.exampleRu,
+            distractors: d.distractors,
+          };
+        }
+      });
+    } catch {
+      /* сеть недоступна — попробуем в следующий раз */
+    }
+  }
+  return anyOk ? result : null;
+}

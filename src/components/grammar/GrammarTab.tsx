@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Check, Dumbbell, Eye, EyeOff, Plus, Puzzle, Search, SearchX } from 'lucide-react';
+import { BookMarked, Check, Dumbbell, Eye, EyeOff, Loader2, Plus, Puzzle, Search, SearchX } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
+import type { AutoGrammarState } from '../../hooks/useAutoGrammar';
 import {
   GRAMMAR_CATEGORIES,
   GRAMMAR_WORDS,
@@ -92,6 +93,11 @@ function GrammarCard({ item }: { item: GrammarWord }) {
           <div className="text-sm text-slate-500 dark:text-slate-400">{item.transcription}</div>
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-1">
+          {item.fromDictionary && (
+            <span className="chip bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300" title="Найдено в вашем словаре и разобрано автоматически">
+              <BookMarked className="mr-1 h-3 w-3" /> Из словаря
+            </span>
+          )}
           <span className="chip bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">{item.subCategory}</span>
           <span className={`chip ${LEVEL_STYLE[item.level]}`}>{item.level}</span>
         </div>
@@ -142,25 +148,29 @@ function GrammarCard({ item }: { item: GrammarWord }) {
   );
 }
 
-export function GrammarTab() {
+export function GrammarTab({ auto }: { auto: AutoGrammarState }) {
   const [category, setCategory] = useState<CategoryFilter>('all');
+  const [onlyMine, setOnlyMine] = useState(false);
+  const allWords = useMemo(() => [...auto.items, ...GRAMMAR_WORDS], [auto.items]);
+  const source = useMemo(() => (onlyMine ? auto.items : allWords), [onlyMine, auto.items, allWords]);
+  const countFor = (id: CategoryFilter): number => source.filter((w) => id === 'all' || w.category === id).length;
   const [level, setLevel] = useState<LevelFilter>('all');
   const [query, setQuery] = useState('');
   const [quizOpen, setQuizOpen] = useState(false);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return GRAMMAR_WORDS.filter(
+    return source.filter(
       (w) =>
         (category === 'all' || w.category === category) &&
         (level === 'all' || w.level.startsWith(level)) &&
         (!q || [w.word, w.translation, w.subCategory].some((s) => s.toLowerCase().includes(q))),
     );
-  }, [category, level, query]);
+  }, [source, category, level, query]);
 
   const quizWords = useMemo(
-    () => GRAMMAR_WORDS.filter((w) => category === 'all' || w.category === category),
-    [category],
+    () => source.filter((w) => category === 'all' || w.category === category),
+    [source, category],
   );
   const quizTitle = category === 'all' ? 'Все категории' : categoryLabel(category);
 
@@ -175,6 +185,19 @@ export function GrammarTab() {
             <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
               Слова-связки, предлоги, наречия степени и маркеры речи, которые делают английский естественным
             </p>
+            <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+              {auto.running ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-500" /> Ищу служебные слова в вашем словаре… осталось
+                  разобрать: {auto.pending}
+                </>
+              ) : (
+                <>
+                  <BookMarked className="h-3.5 w-3.5 text-amber-500" /> Из вашего словаря сюда попало слов: {auto.items.length}
+                  {auto.pending > 0 && <> · ещё не разобрано: {auto.pending}</>}
+                </>
+              )}
+            </p>
           </div>
           <button type="button" className="btn-primary" onClick={() => setQuizOpen(true)}>
             <Dumbbell className="h-4 w-4" /> Тренировать: {quizTitle.toLowerCase()}
@@ -183,11 +206,11 @@ export function GrammarTab() {
 
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
           <Chip active={category === 'all'} onClick={() => setCategory('all')}>
-            Все
+            Все <span className="opacity-70">{countFor('all')}</span>
           </Chip>
           {GRAMMAR_CATEGORIES.map((c) => (
             <Chip key={c.id} active={category === c.id} onClick={() => setCategory(c.id)}>
-              {c.label}
+              {c.label} <span className="opacity-70">{countFor(c.id)}</span>
             </Chip>
           ))}
         </div>
@@ -203,6 +226,19 @@ export function GrammarTab() {
               placeholder="Поиск по английскому слову или переводу…"
             />
           </div>
+          <button
+            type="button"
+            onClick={() => setOnlyMine((v) => !v)}
+            aria-pressed={onlyMine}
+            disabled={auto.items.length === 0 && !onlyMine}
+            className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-sm font-medium transition disabled:opacity-50 ${
+              onlyMine
+                ? 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300'
+                : 'border-slate-300 bg-white text-slate-600 hover:border-amber-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+            }`}
+          >
+            <BookMarked className="h-4 w-4" /> Только из моего словаря
+          </button>
           <div className="flex rounded-xl bg-slate-200 p-0.5 dark:bg-slate-800" role="group" aria-label="Уровень">
             {LEVEL_FILTERS.map((l) => (
               <button
@@ -233,7 +269,7 @@ export function GrammarTab() {
         </div>
       )}
 
-      {quizOpen && <GrammarQuiz title={quizTitle} words={quizWords} onClose={() => setQuizOpen(false)} />}
+      {quizOpen && <GrammarQuiz title={quizTitle} words={quizWords} pool={allWords} onClose={() => setQuizOpen(false)} />}
     </div>
   );
 }

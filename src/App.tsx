@@ -7,6 +7,7 @@ import { TrainingTab } from './components/training/TrainingTab';
 import { StoreProvider } from './context/StoreContext';
 import { useAutoAssociations } from './hooks/useAutoAssociations';
 import { useAutoDetails } from './hooks/useAutoDetails';
+import { useAutoGrammar } from './hooks/useAutoGrammar';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { usePublishWords } from './hooks/useSharedWords';
 import { useVocabularyStore } from './hooks/useVocabularyStore';
@@ -71,6 +72,7 @@ interface WorkspaceProps {
 function ProfileWorkspace({ profile, onProfileChange, theme, onToggleTheme }: WorkspaceProps) {
   const store = useVocabularyStore(profile);
   const details = useAutoDetails(profile, store.words, store.updateWord);
+  const grammar = useAutoGrammar(store.words);
   useAutoAssociations(store.words, store.updateWord);
   usePublishWords(profile, store.words);
   const [tab, setTab] = useState<TabId>('dictionary');
@@ -110,7 +112,7 @@ function ProfileWorkspace({ profile, onProfileChange, theme, onToggleTheme }: Wo
       />
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
         {tab === 'dictionary' && <DictionaryTab details={details} />}
-        {tab === 'grammar' && <GrammarTab />}
+        {tab === 'grammar' && <GrammarTab auto={grammar} />}
         {tab === 'training' && (
           <TrainingTab
             session={session}

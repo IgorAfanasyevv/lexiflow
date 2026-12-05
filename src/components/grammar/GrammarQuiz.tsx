@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, RotateCcw, Trophy } from 'lucide-react';
-import { GRAMMAR_WORDS, type GrammarWord } from '../../data/grammarWords';
+import type { GrammarWord } from '../../data/grammarWords';
 import { GAP, createGap, normalizeAnswer, shuffle } from '../../utils/learningHelpers';
 import { FeedbackBox, Modal, OptionGrid, ProgressBar } from '../ui';
 
@@ -29,10 +29,18 @@ function buildQuestions(words: readonly GrammarWord[]): Question[] {
   return out;
 }
 
-const findInfo = (word: string): GrammarWord | undefined =>
-  GRAMMAR_WORDS.find((w) => normalizeAnswer(w.word) === normalizeAnswer(word));
+const findInfo = (pool: readonly GrammarWord[], word: string): GrammarWord | undefined =>
+  pool.find((w) => normalizeAnswer(w.word) === normalizeAnswer(word));
 
-export function GrammarQuiz({ title, words, onClose }: { title: string; words: readonly GrammarWord[]; onClose: () => void }) {
+interface GrammarQuizProps {
+  title: string;
+  words: readonly GrammarWord[];
+  /** Все слова грамматики — для объяснения, чем ошибочный вариант отличается. */
+  pool: readonly GrammarWord[];
+  onClose: () => void;
+}
+
+export function GrammarQuiz({ title, words, pool, onClose }: GrammarQuizProps) {
   const [round, setRound] = useState(0);
   const questions = useMemo(() => buildQuestions(words), [words, round]);
   const [index, setIndex] = useState(0);
@@ -58,7 +66,7 @@ export function GrammarQuiz({ title, words, onClose }: { title: string; words: r
     setIndex((n) => n + 1);
   };
 
-  const pickedInfo = q && picked !== null && picked !== q.correctIndex ? findInfo(q.options[picked]) : undefined;
+  const pickedInfo = q && picked !== null && picked !== q.correctIndex ? findInfo(pool, q.options[picked]) : undefined;
 
   const footer = done ? (
     <>
