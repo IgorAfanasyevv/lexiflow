@@ -29,8 +29,6 @@ export interface GrammarWord {
   exampleEn: string;
   exampleRu: string;
   distractors: string[];
-  /** Слово найдено в словаре пользователя и разобрано автоматически. */
-  fromDictionary?: boolean;
 }
 
 type Row = Omit<GrammarWord, 'id'>;

@@ -9,7 +9,7 @@ const CACHE_KEY = 'lexiflow.grammar.auto.v1';
 const BATCH = 12;
 const PAUSE_MS = 1500;
 
-type Stored = Omit<GrammarWord, 'id' | 'word' | 'fromDictionary'>;
+type Stored = Omit<GrammarWord, 'id' | 'word'>;
 type Cache = Record<string, Stored | 0>;
 
 const CATEGORY_IDS = new Set<string>(GRAMMAR_CATEGORIES.map((c) => c.id));
@@ -79,7 +79,7 @@ export function useAutoGrammar(words: readonly WordItem[]): AutoGrammarState {
       const entry = cache[key];
       if (!entry || BASE.has(key) || seen.has(key)) continue;
       seen.add(key);
-      out.push({ ...entry, transcription: w.transcription || entry.transcription, id: `auto-${key}`, word: w.english.trim(), fromDictionary: true });
+      out.push({ ...entry, transcription: w.transcription || entry.transcription, id: `auto-${key}`, word: w.english.trim() });
     }
     return out;
   }, [words, cache]);
