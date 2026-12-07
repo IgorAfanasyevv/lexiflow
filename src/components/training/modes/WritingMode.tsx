@@ -6,6 +6,7 @@ import { checkAnswer, type AnswerVerdict } from '../../../utils/learningHelpers'
 import { FeedbackBox, HotkeyHint, ProgressBar, SpeakButton } from '../../ui';
 import type { ModeProps } from '../modeTypes';
 
+import { t } from '../../../i18n';
 type Direction = 'en-ru' | 'ru-en';
 type DirectionSetting = Direction | 'mixed';
 
@@ -20,7 +21,7 @@ const pickDirection = (setting: DirectionSetting): Direction =>
 const SETTINGS: ReadonlyArray<{ id: DirectionSetting; label: string }> = [
   { id: 'en-ru', label: 'EN → RU' },
   { id: 'ru-en', label: 'RU → EN' },
-  { id: 'mixed', label: 'Вперемешку' },
+  { id: 'mixed', get label() { return t('Вперемешку'); } },
 ];
 
 /** Режим 2. Письменный перевод с мягкой проверкой опечаток. */
@@ -130,7 +131,7 @@ export function WritingMode({ words, onAnswer, onFinish }: ModeProps) {
       <div className="card space-y-6 p-6 sm:p-10">
         <div className="text-center">
           <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            {direction === 'en-ru' ? 'Переведите на русский' : 'Переведите на английский'}
+            {direction === 'en-ru' ? t('Переведите на русский') : t('Переведите на английский')}
           </div>
           {direction === 'en-ru' ? (
             <div className="flex items-center justify-center gap-2">
@@ -157,7 +158,7 @@ export function WritingMode({ words, onAnswer, onFinish }: ModeProps) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             readOnly={feedback !== null}
-            placeholder={direction === 'en-ru' ? 'Перевод…' : 'English word…'}
+            placeholder={direction === 'en-ru' ? t('Перевод…') : 'English word…'}
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="off"
@@ -167,24 +168,20 @@ export function WritingMode({ words, onAnswer, onFinish }: ModeProps) {
           {!feedback ? (
             <div className="flex gap-2">
               <button type="button" className="btn-secondary" onClick={showHint} disabled={hintUsed}>
-                <HelpCircle className="h-4 w-4" /> Подсказка (первая буква)
-              </button>
+                <HelpCircle className="h-4 w-4" />{' '}{t('Подсказка (первая буква)')}</button>
               <button type="submit" className="btn-primary flex-1" disabled={!input.trim()}>
-                <Check className="h-4 w-4" /> Проверить
-              </button>
+                <Check className="h-4 w-4" />{' '}{t('Проверить')}</button>
             </div>
           ) : (
             <div className="space-y-3">
-              {feedback.verdict === 'exact' && <FeedbackBox tone="success" title="Верно! 🎉" />}
+              {feedback.verdict === 'exact' && <FeedbackBox tone="success" title={t('Верно! 🎉')} />}
               {feedback.verdict === 'typo' && (
-                <FeedbackBox tone="warning" title="Засчитано, но с опечаткой">
-                  Правильное написание: <b>{feedback.expected}</b>
+                <FeedbackBox tone="warning" title={t('Засчитано, но с опечаткой')}>{t('Правильное написание:')}{' '}<b>{feedback.expected}</b>
                 </FeedbackBox>
               )}
-              {feedback.verdict === 'accepted' && <FeedbackBox tone="success" title="Засчитано как синоним" />}
+              {feedback.verdict === 'accepted' && <FeedbackBox tone="success" title={t('Засчитано как синоним')} />}
               {feedback.verdict === 'wrong' && (
-                <FeedbackBox tone="error" title="Неверно">
-                  Правильный ответ: <b>{accepted.join(', ')}</b>
+                <FeedbackBox tone="error" title={t('Неверно')}>{t('Правильный ответ:')}{' '}<b>{accepted.join(', ')}</b>
                 </FeedbackBox>
               )}
               {word.example && (
@@ -196,13 +193,11 @@ export function WritingMode({ words, onAnswer, onFinish }: ModeProps) {
                     type="button"
                     className="btn-secondary"
                     onClick={() => setFeedback({ ...feedback, verdict: 'accepted' })}
-                    title="Ваш ответ — верный синоним, которого нет в словаре"
+                    title={t('Ваш ответ — верный синоним, которого нет в словаре')}
                   >
-                    <CheckCheck className="h-4 w-4" /> Засчитать (синоним)
-                  </button>
+                    <CheckCheck className="h-4 w-4" />{' '}{t('Засчитать (синоним)')}</button>
                 )}
-                <button type="submit" className="btn-primary flex-1">
-                  Далее <ArrowRight className="h-4 w-4" />
+                <button type="submit" className="btn-primary flex-1">{t('Далее')}{' '}<ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -211,8 +206,8 @@ export function WritingMode({ words, onAnswer, onFinish }: ModeProps) {
       </div>
       <HotkeyHint
         items={[
-          ['Enter', 'проверить / далее'],
-          ['Space', 'озвучить (вне поля)'],
+          ['Enter', t('проверить / далее')],
+          ['Space', t('озвучить (вне поля)')],
         ]}
       />
     </div>

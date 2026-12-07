@@ -1,4 +1,5 @@
 import type {
+  Lesson,
   ReviewGrade,
   SRSLevel,
   TrainingMode,
@@ -8,6 +9,7 @@ import type {
   WordStatus,
   WordTag,
 } from '../types';
+import { t } from '../i18n';
 
 /* =========================================================================
  * 1. Интервальное повторение (SRS)
@@ -118,6 +120,64 @@ export function normalizeAnswer(value: string): string {
     .trim();
 }
 
+/**
+ * Ключ слова для поиска дубликатов: регистр, пунктуация и инфинитивное «to »
+ * не важны — «To diminish», «diminish» и «diminish.» считаются одним словом.
+ */
+export function wordKey(english: string): string {
+  const key = normalizeAnswer(english);
+  const bare = key.replace(/^to /, '');
+  return bare || key;
+}
+
+/**
+ * Склеивает дубликаты в списке слов: остаётся слово с большим прогрессом,
+ * переводы и пустые поля дополняются из его копий. Порядок — по первому вхождению.
+ */
+export function dedupeWords(words: readonly WordItem[]): WordItem[] {
+  const byKey = new Map<string, WordItem>();
+  const order: string[] = [];
+  for (const w of words) {
+    const key = wordKey(w.english) || w.id;
+    const prev = byKey.get(key);
+    if (!prev) {
+      byKey.set(key, w);
+      order.push(key);
+      continue;
+    }
+    const progress = (x: WordItem) => x.level * 1000 + x.correctCount + x.wrongCount;
+    const [main, extra] = progress(w) > progress(prev) ? [w, prev] : [prev, w];
+    byKey.set(key, {
+      ...main,
+      translations: Array.from(new Set([...main.translations, ...extra.translations])),
+      transcription: main.transcription || extra.transcription,
+      association: main.association || extra.association,
+      example: main.example || extra.example,
+      related: main.related || extra.related,
+      createdAt: Math.min(main.createdAt, extra.createdAt),
+      lessonIds: Array.from(new Set([...main.lessonIds, ...extra.lessonIds])),
+    });
+  }
+  return order.map((k) => byKey.get(k)!);
+}
+
+/** Уроки: новые сверху (по дате, затем по времени создания). */
+export function sortLessons(lessons: readonly Lesson[]): Lesson[] {
+  return [...lessons].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+}
+
+/** «2026-12-07» → «07.12.26». */
+export function formatLessonDate(date: string): string {
+  const [y, m, d] = date.split('-');
+  return y && m && d ? `${d}.${m}.${y.slice(2)}` : date;
+}
+
+/** Подпись урока: «Урок 07.12.26» или «07.12.26 · Present Perfect». */
+export function lessonLabel(lesson: Lesson): string {
+  const date = formatLessonDate(lesson.date);
+  return lesson.title ? `${date} · ${lesson.title}` : t('Урок {0}', [date]);
+}
+
 /** Варианты написания: «уменьшать(ся)» → «уменьшать», «уменьшаться». */
 function expandVariants(value: string): string[] {
   const withoutParens = value.replace(/\(.*?\)/g, '');
@@ -223,6 +283,7 @@ export function createWordFromDraft(draft: WordDraft, now: number = Date.now()):
     correctCount: 0,
     wrongCount: 0,
     createdAt: now,
+    lessonIds: [],
   };
 }
 
@@ -301,6 +362,8 @@ export function filterWords(words: readonly WordItem[], filter: WordFilter, now:
       return words.filter(isHardWord);
     case 'tag':
       return words.filter((w) => w.tag === filter.tag);
+    case 'lesson':
+      return words.filter((w) => w.lessonIds.includes(filter.lessonId));
     case 'custom': {
       const ids = new Set(filter.ids);
       return words.filter((w) => ids.has(w.id));

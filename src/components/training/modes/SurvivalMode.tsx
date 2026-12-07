@@ -8,6 +8,7 @@ import type { WordItem } from '../../../types';
 import { HotkeyHint, OptionGrid, SpeakButton } from '../../ui';
 import type { ModeProps } from '../modeTypes';
 
+import { t } from '../../../i18n';
 type Direction = 'en-ru' | 'ru-en';
 
 interface Question {
@@ -95,18 +96,18 @@ export function SurvivalMode({ words, pool, onAnswer, resumeState, onStateChange
     <div className="space-y-5">
       <div className="card grid grid-cols-3 items-center gap-3 p-4 text-center">
         <div>
-          <div className="text-xs text-slate-500">Серия</div>
+          <div className="text-xs text-slate-500">{t('Серия')}</div>
           <div className="flex items-center justify-center gap-1 text-3xl font-bold tabular-nums">
             <Flame className={`h-6 w-6 ${streak > 0 ? 'text-orange-500' : 'text-slate-300'}`} />
             {streak}
           </div>
         </div>
         <div>
-          <div className="text-xs text-slate-500">Лучшая в сессии</div>
+          <div className="text-xs text-slate-500">{t('Лучшая в сессии')}</div>
           <div className="text-2xl font-bold tabular-nums">{bestRun}</div>
         </div>
         <div>
-          <div className="text-xs text-slate-500">Личный рекорд</div>
+          <div className="text-xs text-slate-500">{t('Личный рекорд')}</div>
           <div className="flex items-center justify-center gap-1 text-2xl font-bold tabular-nums">
             <Crown className="h-5 w-5 text-amber-500" />
             {record}
@@ -115,15 +116,13 @@ export function SurvivalMode({ words, pool, onAnswer, resumeState, onStateChange
       </div>
 
       {isNewRecord && (
-        <div className="animate-pop rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2 text-center text-sm font-semibold text-white">
-          🏆 Новый личный рекорд!
-        </div>
+        <div className="animate-pop rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2 text-center text-sm font-semibold text-white">{t('🏆 Новый личный рекорд!')}</div>
       )}
 
       <div className="card space-y-6 p-6 sm:p-10">
         <div className="text-center">
           <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            {question.direction === 'en-ru' ? 'Выберите перевод' : 'Выберите английское слово'}
+            {question.direction === 'en-ru' ? t('Выберите перевод') : t('Выберите английское слово')}
           </div>
           {question.direction === 'en-ru' ? (
             <div className="flex items-center justify-center gap-2">
@@ -145,21 +144,19 @@ export function SurvivalMode({ words, pool, onAnswer, resumeState, onStateChange
           <div className="animate-pop space-y-3">
             <div className="flex items-center gap-2 rounded-xl border border-coral-200 bg-coral-50 px-4 py-3 text-sm text-coral-900 dark:border-coral-500/30 dark:bg-coral-500/10 dark:text-coral-200">
               <HeartCrack className="h-5 w-5 shrink-0" />
-              <span>
-                Серия сброшена. <b>{question.word.english}</b> — {question.word.translations.join(', ')}
+              <span>{t('Серия сброшена.')}{' '}<b>{question.word.english}</b> — {question.word.translations.join(', ')}
               </span>
             </div>
-            <button type="button" className="btn-primary w-full" onClick={advance}>
-              Продолжить <ArrowRight className="h-4 w-4" />
+            <button type="button" className="btn-primary w-full" onClick={advance}>{t('Продолжить')}{' '}<ArrowRight className="h-4 w-4" />
             </button>
           </div>
         )}
       </div>
       <HotkeyHint
         items={[
-          ['1–4', 'выбрать'],
-          ['Enter', 'продолжить после ошибки'],
-          ['Space', 'озвучить'],
+          ['1–4', t('выбрать')],
+          ['Enter', t('продолжить после ошибки')],
+          ['Space', t('озвучить')],
         ]}
       />
     </div>

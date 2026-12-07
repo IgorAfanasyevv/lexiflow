@@ -4,6 +4,7 @@ import { DictionaryTab } from './components/dictionary/DictionaryTab';
 import { GrammarTab } from './components/grammar/GrammarTab';
 import { ProgressTab } from './components/progress/ProgressTab';
 import { TrainingTab } from './components/training/TrainingTab';
+import { WritingTab } from './components/writing/WritingTab';
 import { StoreProvider } from './context/StoreContext';
 import { useAutoAssociations } from './hooks/useAutoAssociations';
 import { useAutoDetails } from './hooks/useAutoDetails';
@@ -14,7 +15,9 @@ import { useVocabularyStore } from './hooks/useVocabularyStore';
 import { DEFAULT_PROFILE, parseProfile, profileFromHash, type ProfileId } from './profiles';
 import type { SessionConfig, TabId, Theme, WordFilter } from './types';
 import { pickMicroSessionWords } from './utils/learningHelpers';
+import { parseLang, setLang, type Lang } from './i18n';
 
+import { t } from './i18n';
 const prefersDark = (): Theme =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 
@@ -22,6 +25,9 @@ const parseTheme = (value: unknown): Theme | null => (value === 'dark' || value 
 
 export default function App() {
   const [theme, setTheme] = useLocalStorage<Theme>('lexiflow.theme', prefersDark, parseTheme);
+  const [lang, setLangState] = useLocalStorage<Lang>('lexiflow.lang', 'ru', parseLang);
+  // Язык выставляется до рендера дочерних компонентов: все t() ниже по дереву берут его.
+  setLang(lang);
   const [profile, setProfile] = useLocalStorage<ProfileId>(
     'lexiflow.profile',
     () => profileFromHash() ?? DEFAULT_PROFILE,
@@ -57,6 +63,8 @@ export default function App() {
       onProfileChange={setProfile}
       theme={theme}
       onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+      lang={lang}
+      onToggleLang={() => setLangState((l) => (l === 'en' ? 'ru' : 'en'))}
     />
   );
 }
@@ -66,10 +74,12 @@ interface WorkspaceProps {
   onProfileChange: (profile: ProfileId) => void;
   theme: Theme;
   onToggleTheme: () => void;
+  lang: Lang;
+  onToggleLang: () => void;
 }
 
 /** Всё состояние одного человека. Перемонтируется при смене профиля (key={profile}). */
-function ProfileWorkspace({ profile, onProfileChange, theme, onToggleTheme }: WorkspaceProps) {
+function ProfileWorkspace({ profile, onProfileChange, theme, onToggleTheme, lang, onToggleLang }: WorkspaceProps) {
   const store = useVocabularyStore(profile);
   const grammar = useAutoGrammar(store.words);
   const details = useAutoDetails(profile, store.words, store.updateWord);
@@ -86,7 +96,7 @@ function ProfileWorkspace({ profile, onProfileChange, theme, onToggleTheme }: Wo
       id: Date.now(),
       mode: 'flashcards',
       words,
-      title: 'Микро-сессия · 3 минуты',
+      title: t('Микро-сессия · 3 минуты'),
       timeLimitSec: 180,
     });
     setTab('training');
@@ -105,13 +115,15 @@ function ProfileWorkspace({ profile, onProfileChange, theme, onToggleTheme }: Wo
         onTabChange={setTab}
         theme={theme}
         onToggleTheme={onToggleTheme}
+        lang={lang}
+        onToggleLang={onToggleLang}
         onStartMicro={startMicroSession}
         sessionActive={session !== null}
         profile={profile}
         onProfileChange={onProfileChange}
       />
       <main className="mx-auto max-w-6xl px-4 py-4 sm:px-6 md:py-6">
-        {tab === 'dictionary' && <DictionaryTab details={details} />}
+        {tab === 'dictionary' && <DictionaryTab details={details} onTrain={drill} />}
         {tab === 'grammar' && <GrammarTab extra={grammar.items} />}
         {tab === 'training' && (
           <TrainingTab
@@ -121,12 +133,11 @@ function ProfileWorkspace({ profile, onProfileChange, theme, onToggleTheme }: Wo
             onPresetConsumed={() => setPresetFilter(null)}
           />
         )}
+        {tab === 'writing' && <WritingTab />}
         {tab === 'progress' && <ProgressTab onDrill={drill} />}
       </main>
       {/* На телефоне снизу закреплена панель разделов — оставляем под неё место */}
-      <footer className="px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-center text-xs text-slate-400 md:pb-8">
-        Данные хранятся локально в этом браузере, отдельно для каждого профиля · сделайте резервную копию в «Моём словаре»
-      </footer>
+      <footer className="px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-center text-xs text-slate-400 md:pb-8">{t('Данные хранятся локально в этом браузере, отдельно для каждого профиля · сделайте резервную копию в «Моём словаре»')}</footer>
     </StoreProvider>
   );
 }

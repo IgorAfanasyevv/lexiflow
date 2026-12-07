@@ -1,5 +1,6 @@
 import type { WordTag } from '../types';
 
+import { t } from '../i18n';
 /* =========================================================================
  * Автоопределение уровня слова.
  * Связующие слова — по встроенному списку; остальное — по частотности
@@ -72,11 +73,11 @@ async function fetchFrequency(word: string, signal?: AbortSignal): Promise<numbe
 export async function estimateLevel(english: string, signal?: AbortSignal): Promise<LevelEstimate | null> {
   const word = normalize(english);
   if (!word) return null;
-  if (isLinkingWord(word)) return { tag: 'Linking Words', label: 'связующее слово' };
+  if (isLinkingWord(word)) return { tag: 'Linking Words', label: t('связующее слово') };
 
   const freq = await fetchFrequency(word, signal);
   if (freq === null) return null;
   const cefr = cefrFromFrequency(freq);
   const tag: WordTag = cefr === 'C1' || cefr === 'C2' ? 'C1-C2' : 'B1-B2';
-  return { tag, label: `≈ ${cefr} · ${RARITY[cefr]}` };
+  return { tag, label: `≈ ${cefr} · ${t(RARITY[cefr])}` };
 }

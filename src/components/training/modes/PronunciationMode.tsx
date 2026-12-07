@@ -6,6 +6,7 @@ import { levenshtein, normalizeAnswer } from '../../../utils/learningHelpers';
 import { FeedbackBox, ProgressBar, SpeakButton } from '../../ui';
 import type { ModeProps } from '../modeTypes';
 
+import { t } from '../../../i18n';
 const MAX_ATTEMPTS = 3;
 
 /** Совпадает ли то, что услышал браузер, с нужным словом. */
@@ -86,7 +87,7 @@ export function PronunciationMode({ words, onAnswer, onFinish }: ModeProps) {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-sm text-slate-500">Послушайте и повторите вслух</span>
+        <span className="text-sm text-slate-500">{t('Послушайте и повторите вслух')}</span>
         <span className="text-sm text-slate-500">
           {index + 1} / {words.length}
         </span>
@@ -115,18 +116,16 @@ export function PronunciationMode({ words, onAnswer, onFinish }: ModeProps) {
                 className={`flex h-20 w-20 items-center justify-center rounded-full text-white shadow-lg transition hover:scale-105 ${
                   listening ? 'animate-pulse bg-coral-500' : 'bg-indigo-600 hover:bg-indigo-700'
                 }`}
-                aria-label={listening ? 'Остановить' : 'Сказать в микрофон'}
+                aria-label={listening ? t('Остановить') : t('Сказать в микрофон')}
               >
                 <Mic className="h-9 w-9" />
               </button>
               <p className="text-sm text-slate-500">
-                {listening ? 'Слушаю… произнесите слово' : 'Нажмите на микрофон и скажите слово'}
-                {attempts > 0 && !listening && ` · попытка ${attempts + 1} из ${MAX_ATTEMPTS}`}
+                {listening ? t('Слушаю… произнесите слово') : t('Нажмите на микрофон и скажите слово')}
+                {attempts > 0 && !listening && t(' · попытка {0} из {1}', [attempts + 1, MAX_ATTEMPTS])}
               </p>
               {heard !== null && !listening && (
-                <FeedbackBox tone="warning" title="Пока не совсем">
-                  Я услышал: <b>«{heard || '…'}»</b>. Послушайте ещё раз и повторите.
-                </FeedbackBox>
+                <FeedbackBox tone="warning" title={t('Пока не совсем')}>{t('Я услышал:')}{' '}<b>«{heard || '…'}»</b>{t('. Послушайте ещё раз и повторите.')}</FeedbackBox>
               )}
               {recognition.error && !listening && heard === null && (
                 <p className="text-sm text-coral-600 dark:text-coral-400">{recognition.error}</p>
@@ -134,26 +133,20 @@ export function PronunciationMode({ words, onAnswer, onFinish }: ModeProps) {
               <div className="flex flex-wrap justify-center gap-2">
                 {attempts > 0 && (
                   <button type="button" className="btn-ghost text-sm" onClick={() => finishWord('success', 5)}>
-                    <ThumbsUp className="h-4 w-4" /> Я сказал верно
-                  </button>
+                    <ThumbsUp className="h-4 w-4" />{' '}{t('Я сказал верно')}</button>
                 )}
                 <button type="button" className="btn-ghost text-sm" onClick={() => finishWord('skipped', 0)}>
-                  <SkipForward className="h-4 w-4" /> Пропустить
-                </button>
+                  <SkipForward className="h-4 w-4" />{' '}{t('Пропустить')}</button>
               </div>
             </div>
           ) : (
             <div className="space-y-3">
-              <FeedbackBox tone="warning" title="Этот браузер не умеет распознавать речь">
-                Послушайте слово, повторите его вслух и оцените себя сами. Проверка микрофоном работает в Chrome и Safari.
-              </FeedbackBox>
+              <FeedbackBox tone="warning" title={t('Этот браузер не умеет распознавать речь')}>{t('Послушайте слово, повторите его вслух и оцените себя сами. Проверка микрофоном работает в Chrome и Safari.')}</FeedbackBox>
               <div className="flex gap-2">
                 <button type="button" className="btn-secondary flex-1" onClick={() => finishWord('fail', 0)}>
-                  <ThumbsDown className="h-4 w-4" /> Ещё учу
-                </button>
+                  <ThumbsDown className="h-4 w-4" />{' '}{t('Ещё учу')}</button>
                 <button type="button" className="btn-primary flex-1" onClick={() => finishWord('success', 10)}>
-                  <ThumbsUp className="h-4 w-4" /> Получилось
-                </button>
+                  <ThumbsUp className="h-4 w-4" />{' '}{t('Получилось')}</button>
               </div>
             </div>
           ))}
@@ -161,16 +154,14 @@ export function PronunciationMode({ words, onAnswer, onFinish }: ModeProps) {
         {result !== null && (
           <div className="space-y-3">
             {result === 'success' && (
-              <FeedbackBox tone="success" title="Отличное произношение! 🎉">
-                {heard ? <>Я услышал: «{heard}»</> : null}
+              <FeedbackBox tone="success" title={t('Отличное произношение! 🎉')}>
+                {heard ? <>{t('Я услышал: «')}{heard}»</> : null}
               </FeedbackBox>
             )}
             {result === 'fail' && (
-              <FeedbackBox tone="error" title="Не получилось с трёх попыток">
-                Послушайте медленную версию 🐌 и обратите внимание на ударение в транскрипции.
-              </FeedbackBox>
+              <FeedbackBox tone="error" title={t('Не получилось с трёх попыток')}>{t('Послушайте медленную версию 🐌 и обратите внимание на ударение в транскрипции.')}</FeedbackBox>
             )}
-            {result === 'skipped' && <FeedbackBox tone="warning" title="Слово пропущено — вернётся при повторении" />}
+            {result === 'skipped' && <FeedbackBox tone="warning" title={t('Слово пропущено — вернётся при повторении')} />}
             <div className="flex gap-2">
               {result !== 'success' && recognition.supported && (
                 <button
@@ -182,11 +173,9 @@ export function PronunciationMode({ words, onAnswer, onFinish }: ModeProps) {
                     setHeard(null);
                   }}
                 >
-                  <RotateCcw className="h-4 w-4" /> Потренироваться ещё
-                </button>
+                  <RotateCcw className="h-4 w-4" />{' '}{t('Потренироваться ещё')}</button>
               )}
-              <button type="button" className="btn-primary flex-1" onClick={next}>
-                Далее <ArrowRight className="h-4 w-4" />
+              <button type="button" className="btn-primary flex-1" onClick={next}>{t('Далее')}{' '}<ArrowRight className="h-4 w-4" />
               </button>
             </div>
           </div>

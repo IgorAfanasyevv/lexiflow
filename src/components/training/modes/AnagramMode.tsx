@@ -6,6 +6,7 @@ import { scrambleLetters, shuffle } from '../../../utils/learningHelpers';
 import { FeedbackBox, HotkeyHint, ProgressBar, SpeakButton } from '../../ui';
 import type { ModeProps } from '../modeTypes';
 
+import { t } from '../../../i18n';
 interface Tile {
   id: number;
   char: string;
@@ -110,7 +111,7 @@ export function AnagramMode({ words, onAnswer, onFinish }: ModeProps) {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between text-sm text-slate-500">
-        <span>Соберите английское слово</span>
+        <span>{t('Соберите английское слово')}</span>
         <span>
           {index + 1} / {words.length}
         </span>
@@ -121,17 +122,16 @@ export function AnagramMode({ words, onAnswer, onFinish }: ModeProps) {
         <div className="space-y-2 text-center">
           <h2 className="text-3xl font-bold text-indigo-700 dark:text-indigo-300">{word.translations.join(', ')}</h2>
           <p className="text-xs text-slate-400">
-            {target.length} букв{wordCount > 1 ? ` · ${wordCount} слова (без пробелов)` : ''}
+            {target.length}{' '}{t('букв')}{wordCount > 1 ? t(' · {0} слова (без пробелов)', [wordCount]) : ''}
           </p>
           {assocShown ? (
             <p className="mx-auto flex max-w-md animate-pop gap-2 rounded-xl bg-amber-50 px-3 py-2 text-left text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-              <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" /> {word.association || 'Нет ассоциации'}
+              <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" /> {word.association || t('Нет ассоциации')}
             </p>
           ) : (
             !outcome && (
               <button type="button" className="btn-ghost text-xs text-amber-600" onClick={() => setAssocShown(true)}>
-                <Lightbulb className="h-3.5 w-3.5" /> Ассоциация
-              </button>
+                <Lightbulb className="h-3.5 w-3.5" />{' '}{t('Ассоциация')}</button>
             )
           )}
         </div>
@@ -199,37 +199,31 @@ export function AnagramMode({ words, onAnswer, onFinish }: ModeProps) {
         {!outcome ? (
           <div className="flex flex-wrap justify-center gap-2">
             <button type="button" className="btn-secondary" onClick={undo} disabled={!picked.length}>
-              <Delete className="h-4 w-4" /> Стереть
-            </button>
+              <Delete className="h-4 w-4" />{' '}{t('Стереть')}</button>
             <button type="button" className="btn-secondary" onClick={() => setPicked([])} disabled={!picked.length}>
-              <RotateCcw className="h-4 w-4" /> Сброс
-            </button>
+              <RotateCcw className="h-4 w-4" />{' '}{t('Сброс')}</button>
             <button type="button" className="btn-secondary" onClick={() => setTiles((t) => shuffle(t))}>
-              <Shuffle className="h-4 w-4" /> Перемешать
-            </button>
+              <Shuffle className="h-4 w-4" />{' '}{t('Перемешать')}</button>
             <button type="button" className="btn-ghost text-coral-600" onClick={giveUp}>
-              <Eye className="h-4 w-4" /> Сдаюсь
-            </button>
+              <Eye className="h-4 w-4" />{' '}{t('Сдаюсь')}</button>
           </div>
         ) : (
           <div className="space-y-3">
-            <FeedbackBox tone={outcome === 'correct' ? 'success' : 'error'} title={outcome === 'correct' ? 'Отлично, собрано верно!' : 'Не совсем'}>
-              <span className="inline-flex items-center gap-1">
-                Ответ: <b>{word.english}</b>
+            <FeedbackBox tone={outcome === 'correct' ? 'success' : 'error'} title={outcome === 'correct' ? t('Отлично, собрано верно!') : t('Не совсем')}>
+              <span className="inline-flex items-center gap-1">{t('Ответ:')}{' '}<b>{word.english}</b>
                 <SpeakButton text={word.english} size="sm" />
               </span>
             </FeedbackBox>
-            <button type="button" className="btn-primary w-full" onClick={next}>
-              Далее <ArrowRight className="h-4 w-4" />
+            <button type="button" className="btn-primary w-full" onClick={next}>{t('Далее')}{' '}<ArrowRight className="h-4 w-4" />
             </button>
           </div>
         )}
       </div>
       <HotkeyHint
         items={[
-          ['A–Z', 'выбрать букву'],
-          ['Backspace', 'стереть'],
-          ['Enter', 'проверить / далее'],
+          ['A–Z', t('выбрать букву')],
+          ['Backspace', t('стереть')],
+          ['Enter', t('проверить / далее')],
         ]}
       />
     </div>

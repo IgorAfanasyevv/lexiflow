@@ -163,3 +163,73 @@ export async function fetchGrammar(words: readonly AssociationRequest[]): Promis
   }
   return anyOk ? result : null;
 }
+
+/* ---------- Письмо: короткое эссе AMIRNET ---------- */
+
+/** Число слов, как его считают на экзамене: всё, что разделено пробелами и содержит букву или цифру. */
+export const countWords = (text: string): number => text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+
+export interface WritingTopic {
+  topic: string;
+  theme: string;
+}
+
+export interface EssayReview {
+  wordCount: number;
+  level: string;
+  levelNote: string;
+  verdict: string;
+  taskNote: string;
+  errors: Array<{ original: string; corrected: string; explanation: string }>;
+  vocabulary: Array<{ original: string; better: string; note: string }>;
+  cohesion: string;
+  model: string;
+}
+
+const asStr = (v: unknown): string => (typeof v === 'string' ? v : '');
+const asList = <T>(v: unknown, map: (x: Record<string, unknown>) => T): T[] =>
+  Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => typeof x === 'object' && x !== null).map(map) : [];
+
+/** Разбор ответа сервера (и сохранённых разборов из localStorage). */
+export function parseEssayReview(v: unknown): EssayReview | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const r = v as Record<string, unknown>;
+  if (typeof r.verdict !== 'string' || typeof r.model !== 'string') return null;
+  return {
+    wordCount: typeof r.wordCount === 'number' ? r.wordCount : 0,
+    level: asStr(r.level),
+    levelNote: asStr(r.levelNote),
+    verdict: r.verdict,
+    taskNote: asStr(r.taskNote),
+    errors: asList(r.errors, (e) => ({ original: asStr(e.original), corrected: asStr(e.corrected), explanation: asStr(e.explanation) })),
+    vocabulary: asList(r.vocabulary, (e) => ({ original: asStr(e.original), better: asStr(e.better), note: asStr(e.note) })),
+    cohesion: asStr(r.cohesion),
+    model: r.model,
+  };
+}
+
+/** Новая тема от Claude. Бросает ошибку, если сервер недоступен. */
+export async function fetchWritingTopic(avoid: readonly string[]): Promise<WritingTopic> {
+  const res = await fetch(`${AI_ENDPOINT}/writing/topic`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ avoid: avoid.slice(0, 20) }),
+  });
+  if (!res.ok) throw new Error(`topic ${res.status}`);
+  const data = (await res.json()) as { topic?: unknown; theme?: unknown };
+  if (typeof data.topic !== 'string' || !data.topic.trim()) throw new Error('topic empty');
+  return { topic: data.topic.trim(), theme: asStr(data.theme) };
+}
+
+/** Проверка эссе Claude. Пояснения — на языке интерфейса. Бросает ошибку, если сервер недоступен. */
+export async function reviewEssay(topic: string, text: string, lang: 'ru' | 'en'): Promise<EssayReview> {
+  const res = await fetch(`${AI_ENDPOINT}/writing/review`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ topic, text, lang }),
+  });
+  if (!res.ok) throw new Error(`review ${res.status}`);
+  const review = parseEssayReview(await res.json());
+  if (!review) throw new Error('review malformed');
+  return review;
+}

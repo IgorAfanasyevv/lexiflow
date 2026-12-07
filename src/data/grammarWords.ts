@@ -1,3 +1,4 @@
+import { getLang } from '../i18n';
 /* =========================================================================
  * Грамматические и служебные слова для вкладки «Грамматика».
  * distractors — похожие слова-ловушки для квиза: в примере exampleEn они НЕ подходят.
@@ -878,4 +879,7 @@ export const GRAMMAR_WORDS: readonly GrammarWord[] = ROWS.map((r) => ({
   id: `g-${r.word.toLowerCase().replace(/[^a-z]+/g, '-')}`,
 }));
 
-export const categoryLabel = (id: GrammarCategory): string => GRAMMAR_CATEGORIES.find((c) => c.id === id)?.label ?? id;
+export const categoryLabel = (id: GrammarCategory): string => {
+  const c = GRAMMAR_CATEGORIES.find((x) => x.id === id);
+  return c ? (getLang() === 'en' ? c.en : c.label) : id;
+};

@@ -6,6 +6,7 @@ import { useSpeech } from '../../../hooks/useSpeech';
 import { HotkeyHint, ProgressBar, SpeakButton, Stars, TagBadge } from '../../ui';
 import type { ModeProps } from '../modeTypes';
 
+import { t } from '../../../i18n';
 const GRADE_BY_KEY: Readonly<Record<string, ReviewGrade>> = { '1': 'again', '2': 'hard', '3': 'easy' };
 
 /** Режим 1. Умные карточки (SRS). */
@@ -56,10 +57,9 @@ export function FlashcardsMode({ words, onAnswer, onFinish }: ModeProps) {
     <div className="space-y-5">
       <div className="space-y-1.5">
         <div className="flex justify-between text-xs text-slate-500">
-          <span>
-            Освоено в сессии: {done} / {words.length}
+          <span>{t('Освоено в сессии:')}{' '}{done} / {words.length}
           </span>
-          <span>В очереди: {queue.length}</span>
+          <span>{t('В очереди:')}{' '}{queue.length}</span>
         </div>
         <ProgressBar value={done} max={words.length} tone="emerald" />
       </div>
@@ -87,7 +87,7 @@ export function FlashcardsMode({ words, onAnswer, onFinish }: ModeProps) {
             {assocShown ? (
               <p className="flex max-w-md animate-pop gap-2 rounded-xl bg-amber-50 px-4 py-3 text-left text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
                 <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" />
-                {current.association || 'Ассоциация пока не добавлена — придумайте свою!'}
+                {current.association || t('Ассоциация пока не добавлена — придумайте свою!')}
               </p>
             ) : (
               <button
@@ -99,10 +99,9 @@ export function FlashcardsMode({ words, onAnswer, onFinish }: ModeProps) {
                   setAssocShown(true);
                 }}
               >
-                <Lightbulb className="h-4 w-4" /> Показать ассоциацию
-              </button>
+                <Lightbulb className="h-4 w-4" />{' '}{t('Показать ассоциацию')}</button>
             )}
-            <p className="text-xs text-slate-400">Вспомните перевод и переверните карточку</p>
+            <p className="text-xs text-slate-400">{t('Вспомните перевод и переверните карточку')}</p>
           </div>
 
           {/* Оборотная сторона */}
@@ -140,14 +139,11 @@ export function FlashcardsMode({ words, onAnswer, onFinish }: ModeProps) {
       {flipped ? (
         <div className="grid animate-pop grid-cols-3 gap-2 sm:gap-3">
           <button type="button" className="btn-danger flex-col py-3 sm:flex-row" onClick={() => grade('again')}>
-            <span className="kbd hidden border-white/40 bg-white/20 text-white md:inline-flex">1</span> Не помню
-          </button>
+            <span className="kbd hidden border-white/40 bg-white/20 text-white md:inline-flex">1</span>{' '}{t('Не помню')}</button>
           <button type="button" className="btn-warning flex-col py-3 sm:flex-row" onClick={() => grade('hard')}>
-            <span className="kbd hidden border-white/40 bg-white/20 text-white md:inline-flex">2</span> Трудно
-          </button>
+            <span className="kbd hidden border-white/40 bg-white/20 text-white md:inline-flex">2</span>{' '}{t('Трудно')}</button>
           <button type="button" className="btn-success flex-col py-3 sm:flex-row" onClick={() => grade('easy')}>
-            <span className="kbd hidden border-white/40 bg-white/20 text-white md:inline-flex">3</span> Легко
-          </button>
+            <span className="kbd hidden border-white/40 bg-white/20 text-white md:inline-flex">3</span>{' '}{t('Легко')}</button>
         </div>
       ) : (
         <button
@@ -158,22 +154,20 @@ export function FlashcardsMode({ words, onAnswer, onFinish }: ModeProps) {
             setFlipped(true);
           }}
         >
-          <Eye className="h-5 w-5" /> Показать перевод
-        </button>
+          <Eye className="h-5 w-5" />{' '}{t('Показать перевод')}</button>
       )}
 
       <div className="flex items-center justify-center gap-4">
         {flipped && (
           <button type="button" className="btn-ghost text-xs" onClick={() => setFlipped(false)}>
-            <RotateCw className="h-3.5 w-3.5" /> Перевернуть обратно
-          </button>
+            <RotateCw className="h-3.5 w-3.5" />{' '}{t('Перевернуть обратно')}</button>
         )}
       </div>
       <HotkeyHint
         items={[
-          ['Enter', 'перевернуть'],
-          ['Space', 'озвучить'],
-          ['1/2/3', 'оценка'],
+          ['Enter', t('перевернуть')],
+          ['Space', t('озвучить')],
+          ['1/2/3', t('оценка')],
         ]}
       />
     </div>

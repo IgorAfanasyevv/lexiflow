@@ -9,6 +9,7 @@ import { shuffle } from '../../utils/learningHelpers';
 import { HotkeyHint, Modal, ProgressBar, SpeakButton, Stars } from '../ui';
 import { highlight } from './GrammarTab';
 
+import { t } from '../../i18n';
 type Direction = 'en-ru' | 'ru-en';
 
 const GRADE_BY_KEY: Readonly<Record<string, ReviewGrade>> = { '1': 'again', '2': 'hard', '3': 'easy' };
@@ -81,16 +82,14 @@ export function GrammarFlashcards({ title, words, progress, onGrade, onClose }: 
 
   const footer = !current ? (
     <>
-      <button type="button" className="btn-secondary" onClick={onClose}>
-        Закрыть
-      </button>
+      <button type="button" className="btn-secondary" onClick={onClose}>{t('Закрыть')}</button>
       {missed.length > 0 && (
         <button type="button" className="btn-secondary" onClick={() => start(missed)}>
-          <RotateCcw className="h-4 w-4" /> Повторить трудные ({missed.length})
+          <RotateCcw className="h-4 w-4" />{' '}{t('Повторить трудные (')}{missed.length})
         </button>
       )}
       <button type="button" className="btn-primary" onClick={() => start(words)}>
-        <RotateCcw className="h-4 w-4" /> Повторить все ({words.length})
+        <RotateCcw className="h-4 w-4" />{' '}{t('Повторить все (')}{words.length})
       </button>
     </>
   ) : null;
@@ -99,25 +98,23 @@ export function GrammarFlashcards({ title, words, progress, onGrade, onClose }: 
     'card col-start-1 row-start-1 flex min-h-[280px] flex-col items-center justify-center gap-3 p-5 text-center [backface-visibility:hidden] [-webkit-backface-visibility:hidden] sm:p-8';
 
   return (
-    <Modal open title={`Умные карточки · ${title}`} onClose={onClose} footer={footer}>
+    <Modal open title={t('Умные карточки · {0}', [title])} onClose={onClose} footer={footer}>
       {!current ? (
         <div className="flex flex-col items-center gap-3 py-6 text-center">
           {nothingDue ? (
             <>
               <CalendarCheck className="h-12 w-12 text-emerald-500" />
-              <div className="text-xl font-bold">На сегодня всё повторено</div>
-              <p className="text-sm text-slate-600 dark:text-slate-400">
-                Новых слов и слов к повторению здесь нет. Можно пройти все карточки ещё раз — прогресс тоже учтётся.
-              </p>
+              <div className="text-xl font-bold">{t('На сегодня всё повторено')}</div>
+              <p className="text-sm text-slate-600 dark:text-slate-400">{t('Новых слов и слов к повторению здесь нет. Можно пройти все карточки ещё раз — прогресс тоже учтётся.')}</p>
             </>
           ) : (
             <>
               <Trophy className={`h-12 w-12 ${missed.length === 0 ? 'text-amber-500' : 'text-indigo-500'}`} />
-              <div className="text-2xl font-bold">Пройдено карточек: {deck.length}</div>
+              <div className="text-2xl font-bold">{t('Пройдено карточек:')}{' '}{deck.length}</div>
               <p className="text-sm text-slate-600 dark:text-slate-400">
                 {missed.length === 0
-                  ? 'Все слова вспомнили с первого раза!'
-                  : `С первого раза вспомнили ${deck.length - missed.length} из ${deck.length}.`}
+                  ? t('Все слова вспомнили с первого раза!')
+                  : t('С первого раза вспомнили {0} из {1}.', [deck.length - missed.length, deck.length])}
               </p>
               {missed.length > 0 && (
                 <ul className="w-full max-w-md divide-y divide-slate-200 rounded-xl border border-slate-200 text-left text-sm dark:divide-slate-800 dark:border-slate-800">
@@ -135,11 +132,10 @@ export function GrammarFlashcards({ title, words, progress, onGrade, onClose }: 
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
-            <span className="tabular-nums">
-              Освоено: {doneCount}/{deck.length}
+            <span className="tabular-nums">{t('Освоено:')}{' '}{doneCount}/{deck.length}
             </span>
             <ProgressBar value={doneCount} max={deck.length} tone="emerald" className="min-w-[120px] flex-1" />
-            <span className="tabular-nums">В очереди: {queue.length}</span>
+            <span className="tabular-nums">{t('В очереди:')}{' '}{queue.length}</span>
             <button
               type="button"
               className="btn-ghost px-2 py-1 text-xs"
@@ -149,7 +145,7 @@ export function GrammarFlashcards({ title, words, progress, onGrade, onClose }: 
                 setFlipped(false);
                 setHintShown(false);
               }}
-              title="Сменить направление"
+              title={t('Сменить направление')}
             >
               <ArrowLeftRight className="h-3.5 w-3.5" /> {direction === 'en-ru' ? 'EN → RU' : 'RU → EN'}
             </button>
@@ -165,7 +161,7 @@ export function GrammarFlashcards({ title, words, progress, onGrade, onClose }: 
               <div className={`${face} cursor-pointer`} onClick={() => setFlipped(true)} aria-hidden={flipped}>
                 <div className="flex items-center gap-2">
                   <span className="chip bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                    {current.subCategory} · {current.level}
+                    {t(current.subCategory)} · {current.level}
                   </span>
                   <Stars level={progress[current.id]?.level ?? 0} />
                 </div>
@@ -196,12 +192,10 @@ export function GrammarFlashcards({ title, words, progress, onGrade, onClose }: 
                       setHintShown(true);
                     }}
                   >
-                    <Lightbulb className="h-4 w-4" /> Подсказка: пример
-                  </button>
+                    <Lightbulb className="h-4 w-4" />{' '}{t('Подсказка: пример')}</button>
                 )}
                 <p className="text-xs text-slate-400">
-                  {direction === 'en-ru' ? 'Вспомните перевод' : 'Вспомните английское слово'} и переверните карточку
-                </p>
+                  {direction === 'en-ru' ? t('Вспомните перевод') : t('Вспомните английское слово')}{' '}{t('и переверните карточку')}</p>
               </div>
 
               {/* Оборотная сторона */}
@@ -231,14 +225,11 @@ export function GrammarFlashcards({ title, words, progress, onGrade, onClose }: 
           {flipped ? (
             <div className="grid animate-pop grid-cols-3 gap-2 sm:gap-3">
               <button type="button" className="btn-danger flex-col py-3 sm:flex-row" onClick={() => grade('again')}>
-                <span className="kbd hidden border-white/40 bg-white/20 text-white md:inline-flex">1</span> Не помню
-              </button>
+                <span className="kbd hidden border-white/40 bg-white/20 text-white md:inline-flex">1</span>{' '}{t('Не помню')}</button>
               <button type="button" className="btn-warning flex-col py-3 sm:flex-row" onClick={() => grade('hard')}>
-                <span className="kbd hidden border-white/40 bg-white/20 text-white md:inline-flex">2</span> Трудно
-              </button>
+                <span className="kbd hidden border-white/40 bg-white/20 text-white md:inline-flex">2</span>{' '}{t('Трудно')}</button>
               <button type="button" className="btn-success flex-col py-3 sm:flex-row" onClick={() => grade('easy')}>
-                <span className="kbd hidden border-white/40 bg-white/20 text-white md:inline-flex">3</span> Легко
-              </button>
+                <span className="kbd hidden border-white/40 bg-white/20 text-white md:inline-flex">3</span>{' '}{t('Легко')}</button>
             </div>
           ) : (
             <button
@@ -249,22 +240,20 @@ export function GrammarFlashcards({ title, words, progress, onGrade, onClose }: 
                 setFlipped(true);
               }}
             >
-              <Eye className="h-5 w-5" /> Перевернуть
-            </button>
+              <Eye className="h-5 w-5" />{' '}{t('Перевернуть')}</button>
           )}
 
           {flipped && (
             <div className="flex justify-center">
               <button type="button" className="btn-ghost text-xs" onClick={() => setFlipped(false)}>
-                <RotateCw className="h-3.5 w-3.5" /> Перевернуть обратно
-              </button>
+                <RotateCw className="h-3.5 w-3.5" />{' '}{t('Перевернуть обратно')}</button>
             </div>
           )}
           <HotkeyHint
             items={[
-              ['Enter', 'перевернуть'],
-              ['Space', 'озвучить'],
-              ['1/2/3', 'оценка'],
+              ['Enter', t('перевернуть')],
+              ['Space', t('озвучить')],
+              ['1/2/3', t('оценка')],
             ]}
           />
         </div>

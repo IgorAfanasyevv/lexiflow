@@ -2,6 +2,7 @@ import { CloudFog, Headphones, HeartPulse, Keyboard, Layers, Mic, Shuffle, TextC
 import type { AnswerEvent, TrainingMode, WordItem } from '../../types';
 import type { ModeState } from '../../hooks/useSavedSessions';
 
+import { t } from '../../i18n';
 /** Общие пропсы всех режимов тренировки. */
 export interface ModeProps {
   /** Слова сессии (снимок на момент старта). */
@@ -26,50 +27,50 @@ export interface ModeInfo {
 
 export const MODE_INFO: Readonly<Record<TrainingMode, ModeInfo>> = {
   flashcards: {
-    title: 'Умные карточки (SRS)',
-    description: 'Слово → ассоциация → перевод. Оценки «Не помню / Трудно / Легко» двигают интервал повторения.',
+    get title() { return t('Умные карточки (SRS)'); },
+    get description() { return t('Слово → ассоциация → перевод. Оценки «Не помню / Трудно / Легко» двигают интервал повторения.'); },
     icon: Layers,
   },
   writing: {
-    title: 'Письменный перевод',
-    description: 'EN → RU и RU → EN с клавиатуры. Опечатка в 1 букву засчитывается, есть подсказка.',
+    get title() { return t('Письменный перевод'); },
+    get description() { return t('EN → RU и RU → EN с клавиатуры. Опечатка в 1 букву засчитывается, есть подсказка.'); },
     icon: Keyboard,
   },
   gapfill: {
-    title: 'Контекст с пропуском',
-    description: 'Ваше же предложение с пропуском на месте слова: впишите его или выберите из 4 вариантов.',
+    get title() { return t('Контекст с пропуском'); },
+    get description() { return t('Ваше же предложение с пропуском на месте слова: впишите его или выберите из 4 вариантов.'); },
     icon: TextCursorInput,
   },
   anagram: {
-    title: 'Сборщик из букв',
-    description: 'Соберите слово из перемешанных букв по переводу — мышью или с клавиатуры.',
+    get title() { return t('Сборщик из букв'); },
+    get description() { return t('Соберите слово из перемешанных букв по переводу — мышью или с клавиатуры.'); },
     icon: Shuffle,
   },
   blitz: {
-    title: 'Блиц-спринт 60 с',
-    description: 'Таймер, 3 жизни и комбо ×2/×3. Выберите верный перевод как можно быстрее.',
+    get title() { return t('Блиц-спринт 60 с'); },
+    get description() { return t('Таймер, 3 жизни и комбо ×2/×3. Выберите верный перевод как можно быстрее.'); },
     icon: Zap,
     endless: true,
   },
   survival: {
-    title: 'Выживание',
-    description: 'Без таймера, но любая ошибка обнуляет серию. Побейте личный рекорд.',
+    get title() { return t('Выживание'); },
+    get description() { return t('Без таймера, но любая ошибка обнуляет серию. Побейте личный рекорд.'); },
     icon: HeartPulse,
     endless: true,
   },
   fog: {
-    title: 'Туман войны',
-    description: 'Слово скрыто маской. Каждая подсказка-буква снижает итоговый балл.',
+    get title() { return t('Туман войны'); },
+    get description() { return t('Слово скрыто маской. Каждая подсказка-буква снижает итоговый балл.'); },
     icon: CloudFog,
   },
   listening: {
-    title: 'Диктант на слух',
-    description: 'Слово звучит — напишите его по-английски. Можно переслушать медленно.',
+    get title() { return t('Диктант на слух'); },
+    get description() { return t('Слово звучит — напишите его по-английски. Можно переслушать медленно.'); },
     icon: Headphones,
   },
   pronunciation: {
-    title: 'Произношение',
-    description: 'Послушайте слово и скажите его в микрофон — браузер проверит, понятно ли вы произносите.',
+    get title() { return t('Произношение'); },
+    get description() { return t('Послушайте слово и скажите его в микрофон — браузер проверит, понятно ли вы произносите.'); },
     icon: Mic,
   },
 };

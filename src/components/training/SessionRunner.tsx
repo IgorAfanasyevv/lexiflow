@@ -15,6 +15,7 @@ import { WritingMode } from './modes/WritingMode';
 import { ListeningMode } from './modes/ListeningMode';
 import { PronunciationMode } from './modes/PronunciationMode';
 
+import { t } from '../../i18n';
 const MODE_COMPONENTS: Readonly<Record<TrainingMode, ComponentType<ModeProps>>> = {
   flashcards: FlashcardsMode,
   writing: WritingMode,
@@ -122,8 +123,7 @@ export function SessionRunner({ config, saved, onSave, onExit, onRestart }: Sess
     <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <button type="button" className="btn-ghost -ml-2 px-2" onClick={onExit}>
-          <ArrowLeft className="h-4 w-4" /> Режимы
-        </button>
+          <ArrowLeft className="h-4 w-4" />{' '}{t('Режимы')}</button>
         <div className="flex items-center gap-2 text-sm font-semibold">
           <info.icon className="h-4 w-4 text-indigo-500" />
           {config.title}
@@ -142,9 +142,8 @@ export function SessionRunner({ config, saved, onSave, onExit, onRestart }: Sess
           )}
           <span className="chip bg-emerald-50 py-1 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">✓ {tally.correct}</span>
           <span className="chip bg-coral-50 py-1 text-coral-700 dark:bg-coral-500/10 dark:text-coral-300">✗ {tally.wrong}</span>
-          <button type="button" className="btn-secondary px-3 py-1.5" onClick={handleFinish} title="Завершить сессию">
-            <Flag className="h-4 w-4" /> Завершить
-          </button>
+          <button type="button" className="btn-secondary px-3 py-1.5" onClick={handleFinish} title={t('Завершить сессию')}>
+            <Flag className="h-4 w-4" />{' '}{t('Завершить')}</button>
         </div>
       </div>
       <Mode
@@ -177,9 +176,9 @@ function SessionSummary({
   const accuracy = percent(result.correct, total);
   const record =
     config.mode === 'blitz'
-      ? { label: 'Рекорд блица', value: stats.blitzRecord }
+      ? { label: t('Рекорд блица'), value: stats.blitzRecord }
       : config.mode === 'survival'
-        ? { label: 'Рекорд серии', value: stats.survivalRecord }
+        ? { label: t('Рекорд серии'), value: stats.survivalRecord }
         : null;
 
   return (
@@ -189,28 +188,27 @@ function SessionSummary({
           <Trophy className="h-8 w-8" />
         </div>
         <div>
-          <h2 className="text-2xl font-bold">{timedOut ? 'Время вышло!' : 'Сессия завершена'}</h2>
+          <h2 className="text-2xl font-bold">{timedOut ? t('Время вышло!') : t('Сессия завершена')}</h2>
           <p className="mt-1 text-sm text-slate-500">{config.title}</p>
         </div>
         <div className="grid grid-cols-3 gap-3">
           <div className="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-500/10">
             <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{result.correct}</div>
-            <div className="text-xs text-slate-500">верно</div>
+            <div className="text-xs text-slate-500">{t('верно')}</div>
           </div>
           <div className="rounded-xl bg-coral-50 p-3 dark:bg-coral-500/10">
             <div className="text-2xl font-bold text-coral-600 dark:text-coral-400">{result.wrong}</div>
-            <div className="text-xs text-slate-500">ошибок</div>
+            <div className="text-xs text-slate-500">{t('ошибок')}</div>
           </div>
           <div className="rounded-xl bg-indigo-50 p-3 dark:bg-indigo-500/10">
             <div className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">{accuracy}%</div>
-            <div className="text-xs text-slate-500">точность</div>
+            <div className="text-xs text-slate-500">{t('точность')}</div>
           </div>
         </div>
         {(result.score > 0 || record) && (
           <div className="flex justify-center gap-6 text-sm">
             {result.score > 0 && (
-              <span>
-                Очки: <b className="text-lg">{result.score}</b>
+              <span>{t('Очки:')}{' '}<b className="text-lg">{result.score}</b>
               </span>
             )}
             {record && (
@@ -222,11 +220,9 @@ function SessionSummary({
         )}
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
           <button type="button" className="btn-primary" onClick={onRestart} autoFocus>
-            <RotateCcw className="h-4 w-4" /> Ещё раз
-          </button>
+            <RotateCcw className="h-4 w-4" />{' '}{t('Ещё раз')}</button>
           <button type="button" className="btn-secondary" onClick={onExit}>
-            <ArrowLeft className="h-4 w-4" /> Выбрать режим
-          </button>
+            <ArrowLeft className="h-4 w-4" />{' '}{t('Выбрать режим')}</button>
         </div>
       </div>
     </div>

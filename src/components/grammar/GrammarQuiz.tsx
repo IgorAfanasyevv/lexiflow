@@ -4,6 +4,7 @@ import type { GrammarWord } from '../../data/grammarWords';
 import { GAP, createGap, normalizeAnswer, shuffle } from '../../utils/learningHelpers';
 import { FeedbackBox, Modal, OptionGrid, ProgressBar } from '../ui';
 
+import { t } from '../../i18n';
 const QUESTIONS = 10;
 
 interface Question {
@@ -70,33 +71,30 @@ export function GrammarQuiz({ title, words, pool, onClose }: GrammarQuizProps) {
 
   const footer = done ? (
     <>
-      <button type="button" className="btn-secondary" onClick={onClose}>
-        Закрыть
-      </button>
+      <button type="button" className="btn-secondary" onClick={onClose}>{t('Закрыть')}</button>
       <button type="button" className="btn-primary" onClick={restart}>
-        <RotateCcw className="h-4 w-4" /> Ещё раз
-      </button>
+        <RotateCcw className="h-4 w-4" />{' '}{t('Ещё раз')}</button>
     </>
   ) : picked !== null ? (
     <button type="button" className="btn-primary" onClick={next} autoFocus>
-      {index + 1 < questions.length ? 'Дальше' : 'Результат'} <ArrowRight className="h-4 w-4" />
+      {index + 1 < questions.length ? t('Дальше') : t('Результат')} <ArrowRight className="h-4 w-4" />
     </button>
   ) : null;
 
   return (
-    <Modal open title={`Тренировка · ${title}`} onClose={onClose} footer={footer}>
+    <Modal open title={t('Тренировка · {0}', [title])} onClose={onClose} footer={footer}>
       {done ? (
         <div className="flex flex-col items-center gap-3 py-6 text-center">
           <Trophy className={`h-12 w-12 ${score === questions.length ? 'text-amber-500' : 'text-indigo-500'}`} />
           <div className="text-2xl font-bold">
-            {score} из {questions.length}
+            {score}{' '}{t('из')}{' '}{questions.length}
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-400">
             {score === questions.length
-              ? 'Идеально — все слова на своих местах!'
+              ? t('Идеально — все слова на своих местах!')
               : score >= questions.length * 0.7
-                ? 'Хороший результат. Ещё раунд — и будет идеально.'
-                : 'Перечитайте подсказки на карточках и попробуйте ещё раз.'}
+                ? t('Хороший результат. Ещё раунд — и будет идеально.')
+                : t('Перечитайте подсказки на карточках и попробуйте ещё раз.')}
           </p>
         </div>
       ) : (
@@ -109,26 +107,24 @@ export function GrammarQuiz({ title, words, pool, onClose }: GrammarQuizProps) {
               <ProgressBar value={index} max={questions.length} className="flex-1" />
               <span className="tabular-nums">✓ {score}</span>
             </div>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Вставьте подходящее слово · {q.item.subCategory}
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{t('Вставьте подходящее слово ·')}{' '}{q.item.subCategory}
             </p>
             <p className="text-lg font-medium leading-relaxed">{q.sentence}</p>
             <OptionGrid options={q.options} picked={picked} correctIndex={q.correctIndex} onSelect={select} />
             {picked !== null &&
               (picked === q.correctIndex ? (
-                <FeedbackBox tone="success" title={`Верно: ${q.item.word} — ${q.item.translation}`}>
+                <FeedbackBox tone="success" title={t('Верно: {0} — {1}', [q.item.word, q.item.translation])}>
                   <p>{q.item.grammarNote}</p>
                   <p className="opacity-80">{q.item.exampleRu}</p>
                 </FeedbackBox>
               ) : (
-                <FeedbackBox tone="error" title={`«${q.options[picked]}» здесь не подходит`}>
+                <FeedbackBox tone="error" title={t('«{0}» здесь не подходит', [q.options[picked]])}>
                   {pickedInfo && (
                     <p>
                       <b>{pickedInfo.word}</b> — {pickedInfo.translation}: {pickedInfo.grammarNote}
                     </p>
                   )}
-                  <p>
-                    Нужно <b>{q.item.word}</b> — {q.item.translation}: {q.item.grammarNote}
+                  <p>{t('Нужно')}{' '}<b>{q.item.word}</b> — {q.item.translation}: {q.item.grammarNote}
                   </p>
                   <p className="opacity-80">{q.item.exampleRu}</p>
                 </FeedbackBox>

@@ -6,6 +6,7 @@ import { isWordTag } from '../../utils/validators';
 import { buildDraft, mapLimit } from '../../utils/photoImport';
 import { Modal, ProgressBar } from '../ui';
 
+import { t } from '../../i18n';
 interface BulkImportModalProps {
   open: boolean;
   onClose: () => void;
@@ -67,37 +68,26 @@ export function BulkImportModal({ open, onClose, onImport }: BulkImportModalProp
   return (
     <Modal
       open={open}
-      title="Массовый импорт списком"
+      title={t('Массовый импорт списком')}
       onClose={close}
       footer={
         <>
-          <button type="button" className="btn-secondary" onClick={close} disabled={busy}>
-            Отмена
-          </button>
+          <button type="button" className="btn-secondary" onClick={close} disabled={busy}>{t('Отмена')}</button>
           <button type="button" className="btn-primary" onClick={() => void submit()} disabled={!parsed.drafts.length || busy}>
             {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ListPlus className="h-4 w-4" />}
-            {busy ? `Перевожу ${done}/${needTranslation}…` : `Добавить ${parsed.drafts.length || ''} ${parsed.drafts.length ? 'слов' : 'слова'}`}
+            {busy ? t('Перевожу {0}/{1}…', [done, needTranslation]) : t('Добавить {0} {1}', [parsed.drafts.length || '', parsed.drafts.length ? t('слов') : t('слова')])}
           </button>
         </>
       }
     >
-      <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
-        Одна строка — одно слово. Формат: <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">слово — перевод</code>{' '}
-        или <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">слово — перевод — ассоциация</code>. Можно
-        добавить и 4-ю часть — пример. Разделители: «—», «-» с пробелами, Tab, «=» или «|». Можно вставить и просто
-        список английских слов (в том числе со «*» или нумерацией) — перевод, транскрипция и уровень подставятся
-        автоматически. Дубликаты пропускаются.
-      </p>
+      <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">{t('Одна строка — одно слово. Формат:')}{' '}<code className="rounded bg-slate-100 px-1 dark:bg-slate-800">{t('слово — перевод')}</code>{' '}{t('или')}{' '}<code className="rounded bg-slate-100 px-1 dark:bg-slate-800">{t('слово — перевод — ассоциация')}</code>{t('. Можно добавить и 4-ю часть — пример. Разделители: «—», «-» с пробелами, Tab, «=» или «|». Можно вставить и просто список английских слов (в том числе со «*» или нумерацией) — перевод, транскрипция и уровень подставятся автоматически. Дубликаты пропускаются.')}</p>
       {busy && (
         <div className="mb-3">
           <ProgressBar value={done} max={Math.max(needTranslation, 1)} />
         </div>
       )}
       {failed.length > 0 && (
-        <p className="mb-3 text-sm text-coral-600 dark:text-coral-400">
-          Остальные слова добавлены. Не удалось найти перевод для: {failed.join(', ')}. Проверьте написание или впишите
-          перевод вручную (слово — перевод).
-        </p>
+        <p className="mb-3 text-sm text-coral-600 dark:text-coral-400">{t('Остальные слова добавлены. Не удалось найти перевод для:')}{' '}{failed.join(', ')}{t('. Проверьте написание или впишите перевод вручную (слово — перевод).')}</p>
       )}
       <textarea
         className="input min-h-[220px] font-mono text-[13px]"
@@ -113,7 +103,7 @@ export function BulkImportModal({ open, onClose, onImport }: BulkImportModalProp
       />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-sm">
-          <span className="text-slate-500">Тег для всех:</span>
+          <span className="text-slate-500">{t('Тег для всех:')}</span>
           <select
             className="input w-auto py-1.5"
             value={tag}
@@ -121,17 +111,17 @@ export function BulkImportModal({ open, onClose, onImport }: BulkImportModalProp
               if (isWordTag(e.target.value)) setTag(e.target.value);
             }}
           >
-            {WORD_TAGS.map((t) => (
-              <option key={t} value={t}>
-                {t}
+            {WORD_TAGS.map((tg) => (
+              <option key={tg} value={tg}>
+                {t(tg)}
               </option>
             ))}
           </select>
         </label>
         <div className="text-sm">
-          <span className="font-semibold text-emerald-600 dark:text-emerald-400">Распознано: {parsed.drafts.length}</span>
+          <span className="font-semibold text-emerald-600 dark:text-emerald-400">{t('Распознано:')}{' '}{parsed.drafts.length}</span>
           {parsed.invalidLines.length > 0 && (
-            <span className="ml-3 text-coral-600 dark:text-coral-400">Не распознано: {parsed.invalidLines.length}</span>
+            <span className="ml-3 text-coral-600 dark:text-coral-400">{t('Не распознано:')}{' '}{parsed.invalidLines.length}</span>
           )}
         </div>
       </div>
@@ -142,16 +132,15 @@ export function BulkImportModal({ open, onClose, onImport }: BulkImportModalProp
               <span className="font-medium">{d.english}</span>
               <span className="text-slate-400">—</span>
               <span className="truncate text-slate-600 dark:text-slate-300">
-                {d.translations || <span className="italic text-slate-400">перевод подставится автоматически</span>}
+                {d.translations || <span className="italic text-slate-400">{t('перевод подставится автоматически')}</span>}
               </span>
-              {d.association && <span className="ml-auto shrink-0 text-xs text-amber-500">+ ассоциация</span>}
+              {d.association && <span className="ml-auto shrink-0 text-xs text-amber-500">{t('+ ассоциация')}</span>}
             </li>
           ))}
         </ul>
       )}
       {parsed.invalidLines.length > 0 && (
-        <p className="mt-2 text-xs text-coral-600 dark:text-coral-400">
-          Пропущены строки без перевода: {parsed.invalidLines.slice(0, 3).join(' · ')}
+        <p className="mt-2 text-xs text-coral-600 dark:text-coral-400">{t('Пропущены строки без перевода:')}{' '}{parsed.invalidLines.slice(0, 3).join(' · ')}
           {parsed.invalidLines.length > 3 ? ' …' : ''}
         </p>
       )}

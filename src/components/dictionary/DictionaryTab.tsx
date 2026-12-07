@@ -5,17 +5,19 @@ import type { AutoDetailsState } from '../../hooks/useAutoDetails';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { useOtherWords } from '../../hooks/useSharedWords';
 import { PROFILES, profileKey } from '../../profiles';
-import { WORD_TAGS, type WordDraft, type WordItem, type WordStatus, type WordTag } from '../../types';
-import { getWordStatus, normalizeAnswer } from '../../utils/learningHelpers';
+import { WORD_TAGS, type Lesson, type WordDraft, type WordFilter, type WordItem, type WordStatus, type WordTag } from '../../types';
+import { getWordStatus, lessonLabel, normalizeAnswer, wordKey } from '../../utils/learningHelpers';
 import { toDateKey } from '../../utils/statsHelpers';
 import { createBackup, parseBackup, type ParsedBackup } from '../../utils/validators';
 import { EmptyState, Modal } from '../ui';
 import { BulkImportModal } from './BulkImportModal';
+import { LessonBar, WordLessonPicker } from './LessonBar';
 import { PhotoImportModal } from './PhotoImportModal';
 import { SharedWordsModal } from './SharedWordsModal';
 import { WordCard } from './WordCard';
 import { WordForm } from './WordForm';
 
+import { t } from '../../i18n';
 type StatusFilter = WordStatus | 'all';
 type TagFilter = WordTag | 'all';
 
@@ -25,16 +27,35 @@ const parseStringList = (v: unknown): string[] | null =>
 const STATUS_FILTERS: ReadonlyArray<StatusFilter> = ['all', 'new', 'learning', 'learned', 'hard'];
 
 const STATUS_FILTER_LABEL: Readonly<Record<StatusFilter, string>> = {
-  all: 'Все',
-  new: 'Новые',
-  learning: 'В процессе',
-  learned: 'Выученные',
-  hard: 'Трудные',
+  get all() { return t('Все'); },
+  get new() { return t('Новые'); },
+  get learning() { return t('В процессе'); },
+  get learned() { return t('Выученные'); },
+  get hard() { return t('Трудные'); },
 };
 
-export function DictionaryTab({ details }: { details: AutoDetailsState }) {
+interface DictionaryTabProps {
+  details: AutoDetailsState;
+  /** Перейти к тренировке с готовым фильтром (например, слова урока). */
+  onTrain: (filter: WordFilter) => void;
+}
+
+export function DictionaryTab({ details, onTrain }: DictionaryTabProps) {
   const store = useStore();
-  const { words } = store;
+  const { words, lessons } = store;
+  const [lessonId, setLessonId] = useState<string | null>(null);
+  const activeLesson: Lesson | null = lessons.find((l) => l.id === lessonId) ?? null;
+  const lessonCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const w of words) for (const id of w.lessonIds) m.set(id, (m.get(id) ?? 0) + 1);
+    return m;
+  }, [words]);
+  const lessonNames = useMemo(() => new Map(lessons.map((l) => [l.id, lessonLabel(l)])), [lessons]);
+  // Слова выбранного урока — основа для счётчиков и списка.
+  const scoped = useMemo(
+    () => (activeLesson ? words.filter((w) => w.lessonIds.includes(activeLesson.id)) : words),
+    [words, activeLesson],
+  );
   const [query, setQuery] = useState('');
   const [tagFilter, setTagFilter] = useState<TagFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -52,12 +73,12 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
   const otherWords = useOtherWords(other.id);
   const [seenList, setSeenList] = useLocalStorage<string[]>(profileKey(store.profile, `shared.seen.${other.id}`), [], parseStringList);
   const seen = useMemo(() => new Set(seenList), [seenList]);
-  const mine = useMemo(() => new Set(words.map((w) => normalizeAnswer(w.english))), [words]);
+  const mine = useMemo(() => new Set(words.map((w) => wordKey(w.english))), [words]);
   const freshFromOther = useMemo(
     () =>
       otherWords.words.filter((w) => {
         const key = normalizeAnswer(w.english);
-        return !mine.has(key) && !seen.has(key);
+        return !mine.has(wordKey(w.english)) && !seen.has(key);
       }).length,
     [otherWords.words, mine, seen],
   );
@@ -74,14 +95,14 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
   }, [notice]);
 
   const statusCounts = useMemo(() => {
-    const counts: Record<StatusFilter, number> = { all: words.length, new: 0, learning: 0, learned: 0, hard: 0 };
-    for (const w of words) counts[getWordStatus(w)] += 1;
+    const counts: Record<StatusFilter, number> = { all: scoped.length, new: 0, learning: 0, learned: 0, hard: 0 };
+    for (const w of scoped) counts[getWordStatus(w)] += 1;
     return counts;
-  }, [words]);
+  }, [scoped]);
 
   const filtered = useMemo(() => {
     const q = normalizeAnswer(query);
-    return words.filter((w) => {
+    return scoped.filter((w) => {
       if (tagFilter !== 'all' && w.tag !== tagFilter) return false;
       if (statusFilter !== 'all' && getWordStatus(w) !== statusFilter) return false;
       if (!q) return true;
@@ -90,40 +111,56 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
       );
       return haystack.includes(q);
     });
-  }, [words, query, tagFilter, statusFilter]);
+  }, [scoped, query, tagFilter, statusFilter]);
 
   const handleAdd = (draft: WordDraft): void => {
-    store.addWord(draft);
-    setNotice(`Слово «${draft.english.trim()}» добавлено`);
+    const name = draft.english.trim();
+    const result = store.addWord(draft, activeLesson?.id);
+    const where = activeLesson ? t(' в {0}', [lessonLabel(activeLesson)]) : '';
+    setNotice(
+      result === 'added'
+        ? t('Слово «{0}» добавлено{1}', [name, where])
+        : result === 'linked'
+          ? t('Слово «{0}» уже было в словаре — отмечено{1}', [name, where])
+          : t('Слово «{0}» уже есть {1}', [name, activeLesson ? t('в этом уроке') : t('в словаре')]),
+    );
     setFormOpenMobile(false);
   };
 
   const handleBulk = (drafts: WordDraft[]): void => {
-    const { added, skipped } = store.addWords(drafts);
-    setNotice(`Добавлено слов: ${added}${skipped ? ` · пропущено дубликатов: ${skipped}` : ''}`);
+    const { added, linked, skipped } = store.addWords(drafts, activeLesson?.id);
+    const parts = [t('Добавлено слов: {0}', [added])];
+    if (linked) parts.push(t('уже были в словаре, отмечены в уроке: {0}', [linked]));
+    if (skipped) parts.push(t('пропущено дубликатов: {0}', [skipped]));
+    setNotice(parts.join(' · '));
   };
+
+  const trainLesson = (lesson: Lesson): void => onTrain({ kind: 'lesson', lessonId: lesson.id });
 
   const handleDelete = (word: WordItem): void => {
     store.deleteWord(word.id);
-    setNotice(`Слово «${word.english}» удалено`);
+    setNotice(t('Слово «{0}» удалено', [word.english]));
   };
 
   const applyImport = (mode: 'replace' | 'merge'): void => {
     if (!pendingImport) return;
     if (mode === 'replace') {
       store.replaceWords(pendingImport.words);
+      store.replaceLessons(pendingImport.lessons);
+      setLessonId(null);
       if (pendingImport.stats) store.replaceStats(pendingImport.stats);
       if (pendingImport.dailyGoal) store.setDailyGoal(pendingImport.dailyGoal);
-      setNotice(`Словарь восстановлен: ${pendingImport.words.length} слов`);
+      setNotice(t('Словарь восстановлен: {0} слов', [pendingImport.words.length]));
     } else {
+      store.mergeLessons(pendingImport.lessons);
       const added = store.mergeWords(pendingImport.words);
-      setNotice(`Добавлено новых слов: ${added}`);
+      setNotice(t('Добавлено новых слов: {0}', [added]));
     }
     setPendingImport(null);
   };
 
   const exportJson = (): void => {
-    const backup = createBackup(store.words, store.stats, store.dailyGoal);
+    const backup = createBackup(store.words, store.stats, store.dailyGoal, store.lessons);
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -141,12 +178,12 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
       const parsed: unknown = JSON.parse(await file.text());
       const backup = parseBackup(parsed);
       if (!backup || backup.words.length === 0) {
-        setNotice('Файл не похож на резервную копию словаря');
+        setNotice(t('Файл не похож на резервную копию словаря'));
         return;
       }
       setPendingImport(backup);
     } catch {
-      setNotice('Не удалось прочитать JSON-файл');
+      setNotice(t('Не удалось прочитать JSON-файл'));
     }
   };
 
@@ -158,22 +195,23 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
       <aside className="space-y-4 lg:sticky lg:top-[13.5rem] lg:max-h-[calc(100dvh-14.5rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:pb-2 lg:pr-1">
         <div className="card hidden p-5 lg:block">
           <h2 className="mb-4 flex items-center gap-2 font-semibold">
-            <Plus className="h-4 w-4 text-indigo-500" /> Новое слово
+            <Plus className="h-4 w-4 text-indigo-500" />{' '}{t('Новое слово')}{activeLesson && (
+              <span className="chip ml-auto truncate bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
+                → {lessonLabel(activeLesson)}
+              </span>
+            )}
           </h2>
           {form}
         </div>
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
           <button type="button" className="btn-primary lg:hidden" onClick={() => setFormOpenMobile(true)}>
-            <Plus className="h-4 w-4" /> Добавить слово
-          </button>
+            <Plus className="h-4 w-4" />{' '}{t('Добавить слово')}</button>
           <button type="button" className="btn-secondary" onClick={() => setBulkOpen(true)}>
-            <ListPlus className="h-4 w-4" /> Импорт списком
-          </button>
+            <ListPlus className="h-4 w-4" />{' '}{t('Импорт списком')}</button>
           <button type="button" className="btn-secondary" onClick={() => setPhotoOpen(true)}>
-            <Camera className="h-4 w-4" /> Слова с фото
-          </button>
+            <Camera className="h-4 w-4" />{' '}{t('Слова с фото')}</button>
           <button type="button" className="btn-secondary relative whitespace-nowrap" onClick={() => setSharedOpen(true)}>
-            <Users className="h-4 w-4" /> Слова {other.nameGenitive} {other.emoji}
+            <Users className="h-4 w-4" />{' '}{t('Слова {0}', [t(other.nameGenitive)])} {other.emoji}
             {freshFromOther > 0 && (
               <span className="ml-1 rounded-full bg-emerald-500 px-2 py-0.5 text-xs font-semibold text-white">
                 +{freshFromOther}
@@ -182,15 +220,13 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
           </button>
           <div className="col-span-2 grid grid-cols-2 gap-2 lg:col-span-1">
             <button type="button" className="btn-ghost border border-slate-300 bg-white dark:border-slate-700 dark:bg-transparent" onClick={exportJson}>
-              <Download className="h-4 w-4" /> Экспорт JSON
-            </button>
+              <Download className="h-4 w-4" />{' '}{t('Экспорт JSON')}</button>
             <button
               type="button"
               className="btn-ghost border border-slate-300 bg-white dark:border-slate-700 dark:bg-transparent"
               onClick={() => fileRef.current?.click()}
             >
-              <Upload className="h-4 w-4" /> Импорт JSON
-            </button>
+              <Upload className="h-4 w-4" />{' '}{t('Импорт JSON')}</button>
           </div>
           <input
             ref={fileRef}
@@ -204,8 +240,7 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
           <div className="card space-y-2 p-4 text-sm">
             {details.missing === 0 ? (
               <p className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 className="h-4 w-4 shrink-0" /> У всех карточек есть пример, транскрипция и антоним
-              </p>
+                <CheckCircle2 className="h-4 w-4 shrink-0" />{' '}{t('У всех карточек есть пример, транскрипция и антоним')}</p>
             ) : (
               <>
                 <p className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
@@ -214,26 +249,24 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
                   ) : (
                     <Sparkles className="h-4 w-4 shrink-0 text-amber-500" />
                   )}
-                  <span>
-                    Неполных карточек: <b>{details.missing}</b>
+                  <span>{t('Неполных карточек:')}{' '}<b>{details.missing}</b>
                     {(details.missingExamples > 0 || details.missingRelated > 0) && (
                       <>
                         {' '}
                         ({[
-                          details.missingExamples > 0 && `без примера: ${details.missingExamples}`,
-                          details.missingRelated > 0 && `без антонима: ${details.missingRelated}`,
+                          details.missingExamples > 0 && t('без примера: {0}', [details.missingExamples]),
+                          details.missingRelated > 0 && t('без антонима: {0}', [details.missingRelated]),
                         ]
                           .filter(Boolean)
                           .join(', ')})
                       </>
                     )}
-                    {details.running && <> — заполняю…</>}
+                    {details.running && <>{' '}{t('— заполняю…')}</>}
                   </span>
                 </p>
                 {!details.running && (
                   <button type="button" className="btn-secondary w-full" onClick={details.fillNow}>
-                    <Sparkles className="h-4 w-4" /> Заполнить пустые
-                  </button>
+                    <Sparkles className="h-4 w-4" />{' '}{t('Заполнить пустые')}</button>
                 )}
               </>
             )}
@@ -243,6 +276,25 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
 
       {/* ---- Правая колонка: список ---- */}
       <section className="min-w-0 space-y-4">
+        <LessonBar
+          lessons={lessons}
+          counts={lessonCounts}
+          total={words.length}
+          active={activeLesson?.id ?? null}
+          onSelect={setLessonId}
+          onCreate={(date, title) => {
+            const lesson = store.createLesson(date, title);
+            setLessonId(lesson.id);
+            setNotice(t('Создан {0} — добавляйте слова, они попадут в этот урок', [lessonLabel(lesson)]));
+          }}
+          onUpdate={(id, date, title) => store.updateLesson(id, { date, title })}
+          onDelete={(id) => {
+            store.deleteLesson(id);
+            setLessonId(null);
+            setNotice(t('Урок удалён, слова остались в словаре'));
+          }}
+          onTrain={trainLesson}
+        />
         <div className="card space-y-3 p-4">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -250,7 +302,7 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
               className="input pl-9"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Поиск по слову, переводу, ассоциации…"
+              placeholder={t('Поиск по слову, переводу, ассоциации…')}
               type="search"
             />
           </div>
@@ -278,13 +330,13 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
                 const v = e.target.value;
                 setTagFilter(v === 'all' ? 'all' : (WORD_TAGS.find((t) => t === v) ?? 'all'));
               }}
-              aria-label="Фильтр по тегу"
+              aria-label={t('Фильтр по тегу')}
             >
-              <option value="all">Все теги</option>
-              {WORD_TAGS.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
+              <option value="all">{t('Все теги')}</option>
+              {WORD_TAGS.map((tg) => (
+              <option key={tg} value={tg}>
+                {t(tg)}
+              </option>
               ))}
             </select>
           </div>
@@ -297,31 +349,49 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
         )}
 
         <div className="flex items-center justify-between text-sm text-slate-500">
-          <span>
-            Показано: <b className="text-slate-800 dark:text-slate-200">{filtered.length}</b> из {words.length}
+          <span>{t('Показано:')}{' '}<b className="text-slate-800 dark:text-slate-200">{filtered.length}</b>{' '}{t('из')}{' '}{scoped.length}
           </span>
         </div>
 
         {filtered.length === 0 ? (
           <EmptyState
             icon={SearchX}
-            title={words.length ? 'Ничего не найдено' : 'Словарь пуст'}
-            text={words.length ? 'Измените запрос или фильтры.' : 'Добавьте первое слово или импортируйте список.'}
+            title={activeLesson && !scoped.length ? t('В уроке пока нет слов') : words.length ? t('Ничего не найдено') : t('Словарь пуст')}
+            text={
+              activeLesson && !scoped.length
+                ? t('Добавьте слова через форму, импорт списком или фото — они попадут в этот урок.')
+                : words.length
+                  ? t('Измените запрос или фильтры.')
+                  : t('Добавьте первое слово или импортируйте список.')
+            }
           />
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {filtered.map((w) => (
-              <WordCard key={w.id} word={w} onEdit={setEditing} onDelete={handleDelete} />
+              <WordCard
+                key={w.id}
+                word={w}
+                lessonNames={w.lessonIds.map((id) => lessonNames.get(id)).filter((n): n is string => Boolean(n))}
+                onEdit={setEditing}
+                onDelete={handleDelete}
+              />
             ))}
           </div>
         )}
       </section>
 
-      <Modal open={formOpenMobile} title="Новое слово" onClose={() => setFormOpenMobile(false)}>
+      <Modal open={formOpenMobile} title={t('Новое слово')} onClose={() => setFormOpenMobile(false)}>
         {form}
       </Modal>
 
-      <Modal open={editing !== null} title={`Редактирование: ${editing?.english ?? ''}`} onClose={() => setEditing(null)}>
+      <Modal open={editing !== null} title={t('Редактирование: {0}', [editing?.english ?? ''])} onClose={() => setEditing(null)}>
+        {editing && (
+          <WordLessonPicker
+            lessons={lessons}
+            selected={words.find((w) => w.id === editing.id)?.lessonIds ?? editing.lessonIds}
+            onToggle={(id) => store.toggleWordLesson(editing.id, id)}
+          />
+        )}
         {editing && (
           <WordForm
             key={editing.id}
@@ -331,7 +401,7 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
             onSubmit={(draft) => {
               store.editWord(editing.id, draft);
               setEditing(null);
-              setNotice('Изменения сохранены');
+              setNotice(t('Изменения сохранены'));
             }}
           />
         )}
@@ -339,27 +409,17 @@ export function DictionaryTab({ details }: { details: AutoDetailsState }) {
 
       <Modal
         open={pendingImport !== null}
-        title="Импорт резервной копии"
+        title={t('Импорт резервной копии')}
         onClose={() => setPendingImport(null)}
         footer={
           <>
-            <button type="button" className="btn-secondary" onClick={() => setPendingImport(null)}>
-              Отмена
-            </button>
-            <button type="button" className="btn-secondary" onClick={() => applyImport('merge')}>
-              Добавить только новые
-            </button>
-            <button type="button" className="btn-danger" onClick={() => applyImport('replace')}>
-              Заменить словарь
-            </button>
+            <button type="button" className="btn-secondary" onClick={() => setPendingImport(null)}>{t('Отмена')}</button>
+            <button type="button" className="btn-secondary" onClick={() => applyImport('merge')}>{t('Добавить только новые')}</button>
+            <button type="button" className="btn-danger" onClick={() => applyImport('replace')}>{t('Заменить словарь')}</button>
           </>
         }
       >
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          В файле <b>{pendingImport?.words.length ?? 0}</b> слов
-          {pendingImport?.stats ? ' и статистика' : ''}. «Заменить» полностью перезапишет текущий словарь
-          {pendingImport?.stats ? ' и прогресс' : ''}; «Добавить только новые» сохранит ваши слова и добавит те, которых ещё нет.
-        </p>
+        <p className="text-sm text-slate-600 dark:text-slate-300">{t('В файле')}{' '}<b>{pendingImport?.words.length ?? 0}</b>{' '}{t('слов')}{pendingImport?.stats ? t(' и статистика') : ''}{t('. «Заменить» полностью перезапишет текущий словарь')}{pendingImport?.stats ? t(' и прогресс') : ''}{t('; «Добавить только новые» сохранит ваши слова и добавит те, которых ещё нет.')}</p>
       </Modal>
 
       <BulkImportModal open={bulkOpen} onClose={() => setBulkOpen(false)} onImport={handleBulk} />

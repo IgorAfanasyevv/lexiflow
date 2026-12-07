@@ -1,7 +1,15 @@
 import { useCallback, useMemo } from 'react';
 import { createInitialWords } from '../data/initialWords';
-import type { AnswerEvent, RecordKind, UserStats, WordDraft, WordItem } from '../types';
-import { applyDraft, calculateNextReview, createWordFromDraft, normalizeAnswer } from '../utils/learningHelpers';
+import type { AnswerEvent, Lesson, RecordKind, UserStats, WordDraft, WordItem } from '../types';
+import {
+  applyDraft,
+  calculateNextReview,
+  createWordFromDraft,
+  dedupeWords,
+  generateId,
+  sortLessons,
+  wordKey,
+} from '../utils/learningHelpers';
 import {
   applyAnswerToStats,
   createEmptyStats,
@@ -9,7 +17,7 @@ import {
   getTodayReviewed,
   toDateKey,
 } from '../utils/statsHelpers';
-import { parsePositiveInt, parseStats, parseWordList } from '../utils/validators';
+import { parseLessonList, parsePositiveInt, parseStats, parseWordList } from '../utils/validators';
 import { profileKey, type ProfileId } from '../profiles';
 import { useLocalStorage } from './useLocalStorage';
 
@@ -17,45 +25,148 @@ const keysFor = (profile: ProfileId) => ({
   words: profileKey(profile, 'words.v1'),
   stats: profileKey(profile, 'stats.v1'),
   goal: profileKey(profile, 'dailyGoal.v1'),
+  lessons: profileKey(profile, 'lessons.v1'),
 });
+
+/**
+ * Добавляет новые слова в начало списка, повторно сверяясь с актуальным состоянием:
+ * так двойной клик или два быстрых импорта подряд не создают дубликатов.
+ */
+function prependFresh(prev: WordItem[], fresh: WordItem[]): WordItem[] {
+  const keys = new Set(prev.map((w) => wordKey(w.english)));
+  const add = fresh.filter((w) => !keys.has(wordKey(w.english)));
+  return add.length ? [...add, ...prev] : prev;
+}
+
+/** Отмечает уже существующие слова (по ключам) как относящиеся к уроку. */
+function linkToLesson(prev: WordItem[], keys: ReadonlySet<string>, lessonId: string): WordItem[] {
+  if (!keys.size) return prev;
+  let changed = false;
+  const next = prev.map((w) => {
+    if (w.lessonIds.includes(lessonId) || !keys.has(wordKey(w.english))) return w;
+    changed = true;
+    return { ...w, lessonIds: [...w.lessonIds, lessonId] };
+  });
+  return changed ? next : prev;
+}
+
+/** Результат добавления одного слова. */
+export type AddWordResult = 'added' | 'linked' | 'duplicate';
 
 export interface BulkAddResult {
   added: number;
+  /** Слова, которые уже были в словаре и теперь отмечены в уроке. */
+  linked: number;
   skipped: number;
 }
 
-/** Единое хранилище приложения: словарь, статистика, дневная цель (всё в localStorage). */
+/** Единое хранилище приложения: словарь, уроки, статистика, дневная цель (всё в localStorage). */
 export function useVocabularyStore(profile: ProfileId) {
   const KEYS = keysFor(profile);
   const [words, setWords] = useLocalStorage<WordItem[]>(KEYS.words, () => createInitialWords(), parseWordList);
   const [stats, setStats] = useLocalStorage<UserStats>(KEYS.stats, createEmptyStats, parseStats);
   const [dailyGoal, setDailyGoal] = useLocalStorage<number>(KEYS.goal, 20, parsePositiveInt);
+  const [lessonList, setLessons] = useLocalStorage<Lesson[]>(KEYS.lessons, [], parseLessonList);
+  const lessons = useMemo(() => sortLessons(lessonList), [lessonList]);
+
+  /**
+   * Добавляет слова. Если указан урок, новые слова попадают в него, а те, что уже есть
+   * в словаре, не дублируются, а просто отмечаются в этом уроке.
+   */
+  const addWords = useCallback(
+    (drafts: WordDraft[], lessonId?: string): BulkAddResult => {
+      const known = new Map(words.map((w) => [wordKey(w.english), w]));
+      const seen = new Set<string>();
+      const now = Date.now();
+      const fresh: WordItem[] = [];
+      const toLink = new Set<string>();
+      for (const draft of drafts) {
+        const key = wordKey(draft.english);
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        const existing = known.get(key);
+        if (existing) {
+          if (lessonId && !existing.lessonIds.includes(lessonId)) toLink.add(key);
+          continue;
+        }
+        const word = createWordFromDraft(draft, now + fresh.length);
+        fresh.push(lessonId ? { ...word, lessonIds: [lessonId] } : word);
+      }
+      if (fresh.length || toLink.size) {
+        setWords((prev) => {
+          const linked = lessonId ? linkToLesson(prev, toLink, lessonId) : prev;
+          return fresh.length ? prependFresh(linked, [...fresh].reverse()) : linked;
+        });
+      }
+      return { added: fresh.length, linked: toLink.size, skipped: drafts.length - fresh.length - toLink.size };
+    },
+    [words, setWords],
+  );
 
   const addWord = useCallback(
-    (draft: WordDraft): WordItem => {
-      const word = createWordFromDraft(draft);
-      setWords((prev) => [word, ...prev]);
-      return word;
+    (draft: WordDraft, lessonId?: string): AddWordResult => {
+      const { added, linked } = addWords([draft], lessonId);
+      return added ? 'added' : linked ? 'linked' : 'duplicate';
+    },
+    [addWords],
+  );
+
+  // ---- Уроки ----
+  const createLesson = useCallback(
+    (date: string, title = ''): Lesson => {
+      const lesson: Lesson = { id: generateId(), date, title: title.trim(), createdAt: Date.now() };
+      setLessons((prev) => [...prev, lesson]);
+      return lesson;
+    },
+    [setLessons],
+  );
+
+  const updateLesson = useCallback(
+    (id: string, patch: Partial<Pick<Lesson, 'date' | 'title'>>) => {
+      setLessons((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch, title: (patch.title ?? l.title).trim() } : l)));
+    },
+    [setLessons],
+  );
+
+  /** Удаляет урок; сами слова остаются в словаре. */
+  const deleteLesson = useCallback(
+    (id: string) => {
+      setLessons((prev) => prev.filter((l) => l.id !== id));
+      setWords((prev) =>
+        prev.map((w) => (w.lessonIds.includes(id) ? { ...w, lessonIds: w.lessonIds.filter((x) => x !== id) } : w)),
+      );
+    },
+    [setLessons, setWords],
+  );
+
+  /** Включает или убирает слово из урока. */
+  const toggleWordLesson = useCallback(
+    (wordId: string, lessonId: string) => {
+      setWords((prev) =>
+        prev.map((w) => {
+          if (w.id !== wordId) return w;
+          const has = w.lessonIds.includes(lessonId);
+          return { ...w, lessonIds: has ? w.lessonIds.filter((x) => x !== lessonId) : [...w.lessonIds, lessonId] };
+        }),
+      );
     },
     [setWords],
   );
 
-  const addWords = useCallback(
-    (drafts: WordDraft[]): BulkAddResult => {
-      const existing = new Set(words.map((w) => normalizeAnswer(w.english)));
-      const now = Date.now();
-      const fresh: WordItem[] = [];
-      for (const draft of drafts) {
-        const key = normalizeAnswer(draft.english);
-        if (!key || existing.has(key)) continue;
-        existing.add(key);
-        fresh.push(createWordFromDraft(draft, now + fresh.length));
-      }
-      if (fresh.length) setWords((prev) => [...fresh.reverse(), ...prev]);
-      return { added: fresh.length, skipped: drafts.length - fresh.length };
+  /** Объединяет уроки из бэкапа с текущими (по id). */
+  const mergeLessons = useCallback(
+    (incoming: Lesson[]) => {
+      if (!incoming.length) return;
+      setLessons((prev) => {
+        const ids = new Set(prev.map((l) => l.id));
+        const fresh = incoming.filter((l) => !ids.has(l.id));
+        return fresh.length ? [...prev, ...fresh] : prev;
+      });
     },
-    [words, setWords],
+    [setLessons],
   );
+
+  const replaceLessons = useCallback((next: Lesson[]) => setLessons(next), [setLessons]);
 
   const updateWord = useCallback(
     (id: string, patch: Partial<Omit<WordItem, 'id'>>) => {
@@ -76,14 +187,14 @@ export function useVocabularyStore(profile: ProfileId) {
     [setWords],
   );
 
-  const replaceWords = useCallback((next: WordItem[]) => setWords(next), [setWords]);
+  const replaceWords = useCallback((next: WordItem[]) => setWords(dedupeWords(next)), [setWords]);
 
   const mergeWords = useCallback(
     (incoming: WordItem[]): number => {
       const byId = new Set(words.map((w) => w.id));
-      const byEnglish = new Set(words.map((w) => normalizeAnswer(w.english)));
-      const fresh = incoming.filter((w) => !byId.has(w.id) && !byEnglish.has(normalizeAnswer(w.english)));
-      if (fresh.length) setWords((prev) => [...fresh, ...prev]);
+      const byEnglish = new Set(words.map((w) => wordKey(w.english)));
+      const fresh = dedupeWords(incoming.filter((w) => !byId.has(w.id) && !byEnglish.has(wordKey(w.english))));
+      if (fresh.length) setWords((prev) => prependFresh(prev, fresh));
       return fresh.length;
     },
     [words, setWords],
@@ -144,6 +255,13 @@ export function useVocabularyStore(profile: ProfileId) {
     todayReviewed,
     addWord,
     addWords,
+    lessons,
+    createLesson,
+    updateLesson,
+    deleteLesson,
+    toggleWordLesson,
+    mergeLessons,
+    replaceLessons,
     updateWord,
     editWord,
     deleteWord,

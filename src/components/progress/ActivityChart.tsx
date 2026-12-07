@@ -1,5 +1,6 @@
 import type { DailyLog } from '../../types';
 
+import { getLang, t } from '../../i18n';
 interface ActivityChartProps {
   days: DailyLog[];
   goal: number;
@@ -7,12 +8,12 @@ interface ActivityChartProps {
 
 const weekday = (key: string): string => {
   const [y, m, d] = key.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('ru-RU', { weekday: 'short' });
+  return new Date(y, m - 1, d).toLocaleDateString(getLang() === 'en' ? 'en-GB' : 'ru-RU', { weekday: 'short' });
 };
 
 const dayLabel = (key: string): string => {
   const [y, m, d] = key.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+  return new Date(y, m - 1, d).toLocaleDateString(getLang() === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'short' });
 };
 
 /** Столбчатая диаграмма активности за 7 дней: верные (изумрудный) + ошибки (коралловый), пунктир — цель. */
@@ -27,7 +28,7 @@ export function ActivityChart({ days, goal }: ActivityChartProps) {
           className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-indigo-300 dark:border-indigo-500/50"
           style={{ bottom: `${goalPct}%` }}
         >
-          <span className="absolute -top-5 right-0 text-[10px] font-medium text-indigo-500">цель {goal}</span>
+          <span className="absolute -top-5 right-0 text-[10px] font-medium text-indigo-500">{t('цель')}{' '}{goal}</span>
         </div>
         {days.map((day, i) => {
           const heightPct = (day.reviewed / max) * 100;
@@ -36,7 +37,7 @@ export function ActivityChart({ days, goal }: ActivityChartProps) {
             <div
               key={day.date}
               className="group relative flex h-full flex-1 flex-col items-center justify-end"
-              title={`${dayLabel(day.date)}: ${day.reviewed} ответов · верно ${day.correct} · ошибок ${day.wrong}`}
+              title={t('{0}: {1} ответов · верно {2} · ошибок {3}', [dayLabel(day.date), day.reviewed, day.correct, day.wrong])}
             >
               <span className="mb-1 text-xs font-semibold tabular-nums text-slate-600 dark:text-slate-300">
                 {day.reviewed > 0 ? day.reviewed : ''}
@@ -64,17 +65,15 @@ export function ActivityChart({ days, goal }: ActivityChartProps) {
             key={day.date}
             className={`flex-1 text-center text-xs ${i === days.length - 1 ? 'font-semibold text-indigo-600 dark:text-indigo-400' : 'text-slate-500'}`}
           >
-            {i === days.length - 1 ? 'сегодня' : weekday(day.date)}
+            {i === days.length - 1 ? t('сегодня') : weekday(day.date)}
           </div>
         ))}
       </div>
       <div className="mt-3 flex justify-center gap-4 text-xs text-slate-500">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> верно
-        </span>
+          <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />{' '}{t('верно')}</span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-coral-400" /> ошибки
-        </span>
+          <span className="h-2.5 w-2.5 rounded-sm bg-coral-400" />{' '}{t('ошибки')}</span>
       </div>
     </div>
   );

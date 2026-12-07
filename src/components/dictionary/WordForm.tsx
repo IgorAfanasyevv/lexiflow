@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle, Plus, Save, Sparkles } from 'lucide-react';
 import { WORD_TAGS, type WordDraft, type WordItem } from '../../types';
-import { emptyDraft, normalizeAnswer, splitTranslations, wordToDraft } from '../../utils/learningHelpers';
+import { emptyDraft, splitTranslations, wordKey, wordToDraft } from '../../utils/learningHelpers';
 import { isWordTag } from '../../utils/validators';
 import { fetchDictionaryInfo, hasCyrillic, ipaToRussian, translate } from '../../utils/phonetics';
 import { estimateLevel } from '../../utils/level';
@@ -9,6 +9,7 @@ import { aiEnabled, fetchAssociation } from '../../utils/ai';
 import { SpeakButton } from '../ui';
 import { useSpeech } from '../../hooks/useSpeech';
 
+import { t } from '../../i18n';
 interface WordFormProps {
   initial?: WordItem;
   existingWords: readonly WordItem[];
@@ -87,7 +88,7 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
     if (info?.transcription) {
       patch.transcription = info.transcription;
       const sound = ipaToRussian(info.transcription);
-      if (sound) patch.association = `Звучит как «${sound}» — придумайте образ с этим созвучием.`;
+      if (sound) patch.association = t('Звучит как «{0}» — придумайте образ с этим созвучием.', [sound]);
     }
     if (aiAssociation) patch.association = aiAssociation;
     if (info?.example) patch.example = info.example;
@@ -128,7 +129,7 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
       setDraft((d) => ({ ...d, association: text }));
       autoFields.current.add('association');
     } else if (!text) {
-      setError('Не получилось придумать ассоциацию — попробуйте ещё раз чуть позже.');
+      setError(t('Не получилось придумать ассоциацию — попробуйте ещё раз чуть позже.'));
     }
   };
 
@@ -145,22 +146,22 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
   const handleSubmit = (e: FormEvent): void => {
     e.preventDefault();
     if (!draft.english.trim()) {
-      setError('Введите слово или фразу.');
+      setError(t('Введите слово или фразу.'));
       return;
     }
     if (hasCyrillic(draft.english)) {
-      setError('Подождите секунду — ищу английский перевод. Или впишите английское слово сами.');
+      setError(t('Подождите секунду — ищу английский перевод. Или впишите английское слово сами.'));
       void autofill(true);
       return;
     }
     if (!draft.translations.trim()) {
-      setError('Добавьте хотя бы один перевод — он нужен для тренировок.');
+      setError(t('Добавьте хотя бы один перевод — он нужен для тренировок.'));
       return;
     }
-    const key = normalizeAnswer(draft.english);
-    const duplicate = existingWords.find((w) => w.id !== initial?.id && normalizeAnswer(w.english) === key);
+    const key = wordKey(draft.english);
+    const duplicate = existingWords.find((w) => w.id !== initial?.id && wordKey(w.english) === key);
     if (duplicate) {
-      setError(`Слово «${duplicate.english}» уже есть в словаре.`);
+      setError(t('Слово «{0}» уже есть в словаре.', [duplicate.english]));
       return;
     }
     onSubmit(draft);
@@ -177,9 +178,7 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
       <div>
-        <label className="label" htmlFor="wf-english">
-          Слово на английском или русском *
-        </label>
+        <label className="label" htmlFor="wf-english">{t('Слово на английском или русском *')}</label>
         <div className="flex items-center gap-1">
           <input
             id="wf-english"
@@ -189,12 +188,12 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
             onBlur={() => {
               if (!initial) void autofill(false);
             }}
-            placeholder="nevertheless или «тем не менее»"
+            placeholder={t('nevertheless или «тем не менее»')}
             autoComplete="off"
             spellCheck={false}
           />
-          <SpeakButton text={hasCyrillic(draft.english) ? '' : draft.english} title="Прослушать" />
-          <SpeakButton text={hasCyrillic(draft.english) ? '' : draft.english} slow title="Прослушать медленно" />
+          <SpeakButton text={hasCyrillic(draft.english) ? '' : draft.english} title={t('Прослушать')} />
+          <SpeakButton text={hasCyrillic(draft.english) ? '' : draft.english} slow title={t('Прослушать медленно')} />
         </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
           <button
@@ -202,20 +201,18 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
             className="chip border border-indigo-200 py-1 text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 dark:border-indigo-500/40 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
             onClick={() => void autofill(true)}
             disabled={!draft.english.trim() || fillState === 'loading'}
-            title="Заполнить перевод, транскрипцию, пример и ассоциацию заново"
+            title={t('Заполнить перевод, транскрипцию, пример и ассоциацию заново')}
           >
             {fillState === 'loading' ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-            {initial ? 'Заполнить автоматически' : 'Заполнить заново'}
+            {initial ? t('Заполнить автоматически') : t('Заполнить заново')}
           </button>
-          {fillState === 'loading' && <span className="text-slate-400">Ищу перевод и пример…</span>}
-          {fillState === 'done' && <span className="text-emerald-600 dark:text-emerald-400">Заполнено автоматически — проверьте и поправьте при желании</span>}
-          {fillState === 'notfound' && <span className="text-slate-400">Не нашёл — заполните поля вручную</span>}
+          {fillState === 'loading' && <span className="text-slate-400">{t('Ищу перевод и пример…')}</span>}
+          {fillState === 'done' && <span className="text-emerald-600 dark:text-emerald-400">{t('Заполнено автоматически — проверьте и поправьте при желании')}</span>}
+          {fillState === 'notfound' && <span className="text-slate-400">{t('Не нашёл — заполните поля вручную')}</span>}
         </div>
       </div>
       <div>
-        <label className="label" htmlFor="wf-ipa">
-          Транскрипция
-        </label>
+        <label className="label" htmlFor="wf-ipa">{t('Транскрипция')}</label>
         <input
           id="wf-ipa"
           className="input font-mono"
@@ -227,33 +224,30 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
         />
       </div>
       <div>
-        <label className="label" htmlFor="wf-tr">
-          Перевод * <span className="normal-case tracking-normal text-slate-400">(через запятую)</span>
+        <label className="label" htmlFor="wf-tr">{t('Перевод *')}{' '}<span className="normal-case tracking-normal text-slate-400">{t('(через запятую)')}</span>
         </label>
         <input
           id="wf-tr"
           className="input"
           value={draft.translations}
           onChange={(e) => set('translations', e.target.value)}
-          placeholder="тем не менее, однако"
+          placeholder={t('тем не менее, однако')}
           autoComplete="off"
         />
       </div>
       <div>
         <div className="flex items-center justify-between gap-2">
-          <label className="label" htmlFor="wf-assoc">
-            Ассоциация для запоминания
-          </label>
+          <label className="label" htmlFor="wf-assoc">{t('Ассоциация для запоминания')}</label>
           {aiEnabled() && (
             <button
               type="button"
               className="mb-1 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline disabled:opacity-50 dark:text-indigo-400"
               onClick={() => void regenerateAssociation()}
               disabled={hasCyrillic(draft.english) || !draft.english.trim() || assocLoading}
-              title="Попросить Claude придумать новую ассоциацию"
+              title={t('Попросить Claude придумать новую ассоциацию')}
             >
               {assocLoading ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-              {draft.association.trim() ? 'Придумать другую' : 'Придумать'}
+              {draft.association.trim() ? t('Придумать другую') : t('Придумать')}
             </button>
           )}
         </div>
@@ -262,13 +256,12 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
           className="input min-h-[60px] resize-y"
           value={draft.association}
           onChange={(e) => set('association', e.target.value)}
-          placeholder="Своя зацепка на русском: созвучие, образ, история…"
+          placeholder={t('Своя зацепка на русском: созвучие, образ, история…')}
         />
       </div>
       <div>
-        <label className="label" htmlFor="wf-example">
-          Пример предложения (EN){' '}
-          <SpeakButton text={draft.example} size="sm" title="Прослушать пример" className="-my-1 align-middle" />
+        <label className="label" htmlFor="wf-example">{t('Пример предложения (EN)')}{' '}
+          <SpeakButton text={draft.example} size="sm" title={t('Прослушать пример')} className="-my-1 align-middle" />
         </label>
         <textarea
           id="wf-example"
@@ -281,22 +274,18 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="label" htmlFor="wf-related">
-            Антоним / родственное
-          </label>
+          <label className="label" htmlFor="wf-related">{t('Антоним / родственное')}</label>
           <input
             id="wf-related"
             className="input"
             value={draft.related}
             onChange={(e) => set('related', e.target.value)}
-            placeholder="nonetheless (синоним)"
+            placeholder={t('nonetheless (синоним)')}
             autoComplete="off"
           />
         </div>
         <div>
-          <label className="label" htmlFor="wf-tag">
-            Тег / категория
-          </label>
+          <label className="label" htmlFor="wf-tag">{t('Тег / категория')}</label>
           <select
             id="wf-tag"
             className="input"
@@ -307,13 +296,12 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
           >
             {WORD_TAGS.map((tag) => (
               <option key={tag} value={tag}>
-                {tag}
+                {t(tag)}
               </option>
             ))}
           </select>
           {levelHint && (
-            <p className="mt-1 text-xs text-slate-400" title="Оценка по тому, насколько часто слово встречается в английском">
-              Уровень определён автоматически: {levelHint}
+            <p className="mt-1 text-xs text-slate-400" title={t('Оценка по тому, насколько часто слово встречается в английском')}>{t('Уровень определён автоматически:')}{' '}{levelHint}
             </p>
           )}
         </div>
@@ -324,12 +312,10 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
       <div className="flex flex-wrap gap-2 pt-1">
         <button type="submit" className="btn-primary flex-1">
           {initial ? <Save className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-          {initial ? 'Сохранить' : 'Добавить слово'}
+          {initial ? t('Сохранить') : t('Добавить слово')}
         </button>
         {onCancel && (
-          <button type="button" className="btn-secondary" onClick={onCancel}>
-            Отмена
-          </button>
+          <button type="button" className="btn-secondary" onClick={onCancel}>{t('Отмена')}</button>
         )}
       </div>
     </form>

@@ -6,6 +6,7 @@ import { estimateLevel } from '../../utils/level';
 import { buildDraft, extractCandidates, mapLimit, recognizeImage, type Candidate } from '../../utils/photoImport';
 import { Modal, ProgressBar } from '../ui';
 
+import { t } from '../../i18n';
 interface PhotoImportModalProps {
   open: boolean;
   existingWords: readonly string[];
@@ -87,7 +88,7 @@ export function PhotoImportModal({ open, existingWords, onClose, onImport }: Pho
     setError(null);
     setPreview(URL.createObjectURL(file));
     setStep('ocr');
-    setStatus('Загружаю распознаватель…');
+    setStatus(t('Загружаю распознаватель…'));
     setProgress(0);
     try {
       const recognized = await recognizeImage(file, (s, p) => {
@@ -98,7 +99,7 @@ export function PhotoImportModal({ open, existingWords, onClose, onImport }: Pho
       buildRows(recognized);
       setStep('select');
     } catch {
-      setError('Не удалось распознать фото. Проверьте интернет (в первый раз нужно скачать модели) и попробуйте ещё раз.');
+      setError(t('Не удалось распознать фото. Проверьте интернет (в первый раз нужно скачать модели) и попробуйте ещё раз.'));
       setStep('pick');
     }
   };
@@ -141,16 +142,15 @@ export function PhotoImportModal({ open, existingWords, onClose, onImport }: Pho
   return (
     <Modal
       open={open}
-      title="Слова с фото"
+      title={t('Слова с фото')}
       onClose={close}
       footer={
         step === 'select' ? (
           <>
             <button type="button" className="btn-secondary" onClick={reset}>
-              <RotateCcw className="h-4 w-4" /> Другое фото
-            </button>
+              <RotateCcw className="h-4 w-4" />{' '}{t('Другое фото')}</button>
             <button type="button" className="btn-primary" onClick={() => void submit()} disabled={!selected.length}>
-              <ListPlus className="h-4 w-4" /> Добавить {selected.length || ''}
+              <ListPlus className="h-4 w-4" />{' '}{t('Добавить')}{' '}{selected.length || ''}
             </button>
           </>
         ) : undefined
@@ -180,22 +180,17 @@ export function PhotoImportModal({ open, existingWords, onClose, onImport }: Pho
 
       {step === 'pick' && (
         <div className="space-y-4">
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Сфотографируйте страницу учебника, список слов или любой английский текст. Сайт распознает текст и предложит
-            слова — вы выберете нужные, а перевод, транскрипция, пример и уровень заполнятся сами.
-          </p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t('Сфотографируйте страницу учебника, список слов или любой английский текст. Сайт распознает текст и предложит слова — вы выберете нужные, а перевод, транскрипция, пример и уровень заполнятся сами.')}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <button type="button" className="btn-primary py-4" onClick={() => cameraRef.current?.click()}>
-              <Camera className="h-5 w-5" /> Сфотографировать
-            </button>
+              <Camera className="h-5 w-5" />{' '}{t('Сфотографировать')}</button>
             <button type="button" className="btn-secondary py-4" onClick={() => galleryRef.current?.click()}>
-              <ImagePlus className="h-5 w-5" /> Выбрать фото
-            </button>
+              <ImagePlus className="h-5 w-5" />{' '}{t('Выбрать фото')}</button>
           </div>
           <ul className="list-disc space-y-1 pl-5 text-xs text-slate-400">
-            <li>Снимайте ровно, при хорошем свете, чтобы текст был резким.</li>
-            <li>Строки вида «word — перевод» распознаются сразу парами.</li>
-            <li>Фото обрабатывается прямо на устройстве и никуда не отправляется.</li>
+            <li>{t('Снимайте ровно, при хорошем свете, чтобы текст был резким.')}</li>
+            <li>{t('Строки вида «word — перевод» распознаются сразу парами.')}</li>
+            <li>{t('Фото обрабатывается прямо на устройстве и никуда не отправляется.')}</li>
           </ul>
           {error && <p className="text-sm font-medium text-coral-600 dark:text-coral-400">{error}</p>}
         </div>
@@ -215,26 +210,19 @@ export function PhotoImportModal({ open, existingWords, onClose, onImport }: Pho
       {step === 'select' && (
         <div className="space-y-3">
           {rows.length === 0 ? (
-            <p className="text-sm text-slate-500">
-              Не нашёл новых английских слов. Попробуйте сфотографировать крупнее и ровнее — или поправьте текст ниже.
-            </p>
+            <p className="text-sm text-slate-500">{t('Не нашёл новых английских слов. Попробуйте сфотографировать крупнее и ровнее — или поправьте текст ниже.')}</p>
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span className="text-slate-500">
-                  Найдено: <b className="text-slate-800 dark:text-slate-200">{rows.length}</b>
-                  {pairsCount > 0 && ` · с переводом: ${pairsCount}`}
+                <span className="text-slate-500">{t('Найдено:')}{' '}<b className="text-slate-800 dark:text-slate-200">{rows.length}</b>
+                  {pairsCount > 0 && t(' · с переводом: {0}', [pairsCount])}
                 </span>
                 <span className="flex gap-1">
-                  <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => setAll(true)}>
-                    Выбрать все
-                  </button>
-                  <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => setAll(false)}>
-                    Снять все
-                  </button>
+                  <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => setAll(true)}>{t('Выбрать все')}</button>
+                  <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => setAll(false)}>{t('Снять все')}</button>
                 </span>
               </div>
-              <p className="text-xs text-slate-400">Простые слова (уровень A1–A2) не отмечены — отметьте, если нужны.</p>
+              <p className="text-xs text-slate-400">{t('Простые слова (уровень A1–A2) не отмечены — отметьте, если нужны.')}</p>
               <ul className="max-h-[45dvh] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
                 {rows.map((r) => (
                   <li key={r.id} className={`flex items-center gap-2 px-3 py-1.5 ${r.checked ? '' : 'opacity-50'}`}>
@@ -243,14 +231,14 @@ export function PhotoImportModal({ open, existingWords, onClose, onImport }: Pho
                       className="h-4 w-4 shrink-0 accent-indigo-600"
                       checked={r.checked}
                       onChange={(e) => update(r.id, { checked: e.target.checked, touched: true })}
-                      aria-label={`Добавить ${r.english}`}
+                      aria-label={t('Добавить {0}', [r.english])}
                     />
                     <input
                       className="min-w-0 flex-1 rounded-md bg-transparent px-1 py-0.5 text-sm font-medium outline-none focus:bg-slate-50 dark:focus:bg-slate-800"
                       value={r.english}
                       onChange={(e) => update(r.id, { english: e.target.value })}
                       spellCheck={false}
-                      aria-label="Слово"
+                      aria-label={t('Слово')}
                     />
                     <span className="max-w-[45%] truncate text-right text-xs text-slate-500 dark:text-slate-400">
                       {r.translation || r.level || ''}
@@ -261,7 +249,7 @@ export function PhotoImportModal({ open, existingWords, onClose, onImport }: Pho
             </>
           )}
           <details className="text-sm">
-            <summary className="cursor-pointer text-slate-500">Распознанный текст (можно исправить)</summary>
+            <summary className="cursor-pointer text-slate-500">{t('Распознанный текст (можно исправить)')}</summary>
             <textarea
               className="input mt-2 min-h-[140px] font-mono text-xs"
               value={text}
@@ -269,8 +257,7 @@ export function PhotoImportModal({ open, existingWords, onClose, onImport }: Pho
               spellCheck={false}
             />
             <button type="button" className="btn-secondary mt-2" onClick={() => buildRows(text)}>
-              <RotateCcw className="h-4 w-4" /> Обновить список по тексту
-            </button>
+              <RotateCcw className="h-4 w-4" />{' '}{t('Обновить список по тексту')}</button>
           </details>
         </div>
       )}
@@ -280,8 +267,8 @@ export function PhotoImportModal({ open, existingWords, onClose, onImport }: Pho
           <div className="flex items-center gap-2 text-sm">
             <LoaderCircle className="h-4 w-4 animate-spin text-indigo-500" />
             {aiStage
-              ? `Claude придумывает ассоциации для  слов…`
-              : `Подбираю перевод, транскрипцию и пример:  из `}
+              ? t('Claude придумывает ассоциации для {0} слов…', [selected.length])
+              : t('Подбираю перевод, транскрипцию и пример: {0} из {1}', [done, selected.length])}
           </div>
           <ProgressBar value={aiStage ? selected.length : done} max={selected.length} />
         </div>

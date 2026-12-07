@@ -3,10 +3,11 @@ import { CloudOff, ListPlus, LoaderCircle, RotateCcw, Search } from 'lucide-reac
 import { WORD_TAGS, type WordDraft, type WordTag } from '../../types';
 import type { Profile } from '../../profiles';
 import type { OtherWordsState } from '../../hooks/useSharedWords';
-import { normalizeAnswer } from '../../utils/learningHelpers';
+import { normalizeAnswer, wordKey } from '../../utils/learningHelpers';
 import { sharedToDraft } from '../../utils/sharing';
 import { Modal } from '../ui';
 
+import { t } from '../../i18n';
 interface SharedWordsModalProps {
   open: boolean;
   other: Profile;
@@ -38,7 +39,7 @@ export function SharedWordsModal({ open, other, state, mine, seen, onClose, onIm
   const available = useMemo(
     () =>
       state.words
-        .filter((w) => !mine.has(normalizeAnswer(w.english)))
+        .filter((w) => !mine.has(wordKey(w.english)))
         .sort((a, b) => {
           // Сначала новые (ещё не виденные), потом по алфавиту.
           const na = seen.has(normalizeAnswer(a.english)) ? 1 : 0;
@@ -85,7 +86,7 @@ export function SharedWordsModal({ open, other, state, mine, seen, onClose, onIm
     onClose();
   };
 
-  const title = `Слова ${other.nameGenitive} ${other.emoji}`;
+  const title = `${t('Слова {0}', [t(other.nameGenitive)])} ${other.emoji}`;
 
   return (
     <Modal
@@ -94,42 +95,33 @@ export function SharedWordsModal({ open, other, state, mine, seen, onClose, onIm
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn-secondary" onClick={onClose}>
-            Закрыть
-          </button>
+          <button type="button" className="btn-secondary" onClick={onClose}>{t('Закрыть')}</button>
           <button type="button" className="btn-primary" onClick={submit} disabled={!selected.length}>
             <ListPlus className="h-4 w-4" />
-            {selected.length ? `Добавить себе ${selected.length}` : 'Отметьте слова'}
+            {selected.length ? t('Добавить себе {0}', [selected.length]) : t('Отметьте слова')}
           </button>
         </>
       }
     >
-      <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
-        Отметьте слова, которые хотите учить, — они добавятся в ваш словарь с переводом, транскрипцией и ассоциацией.
-        Прогресс не переносится: у вас слова начнутся с нуля. Слова, которые у вас уже есть, здесь не показаны
-        {alreadyHave > 0 ? ` (${alreadyHave})` : ''}.
+      <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">{t('Отметьте слова, которые хотите учить, — они добавятся в ваш словарь с переводом, транскрипцией и ассоциацией. Прогресс не переносится: у вас слова начнутся с нуля. Слова, которые у вас уже есть, здесь не показаны')}{alreadyHave > 0 ? ` (${alreadyHave})` : ''}.
       </p>
 
       {!state.serverOk && !state.loading && (
         <p className="mb-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
-          <CloudOff className="mt-0.5 h-4 w-4 shrink-0" />
-          Сервер недоступен — показаны только слова из этого браузера. Проверьте интернет и нажмите «Обновить».
-        </p>
+          <CloudOff className="mt-0.5 h-4 w-4 shrink-0" />{t('Сервер недоступен — показаны только слова из этого браузера. Проверьте интернет и нажмите «Обновить».')}</p>
       )}
 
       {state.loading && state.words.length === 0 ? (
         <p className="flex items-center gap-2 py-8 text-sm text-slate-500">
-          <LoaderCircle className="h-4 w-4 animate-spin" /> Загружаю слова…
-        </p>
+          <LoaderCircle className="h-4 w-4 animate-spin" />{' '}{t('Загружаю слова…')}</p>
       ) : available.length === 0 ? (
         <div className="py-6 text-center text-sm text-slate-500">
           {state.words.length === 0
-            ? `Пока пусто. Слова появятся, когда ${other.name} добавит их в свой словарь (на любом устройстве).`
-            : 'Все слова уже есть в вашем словаре 🎉'}
+            ? t('Пока пусто. Слова появятся, когда {0} добавит их в свой словарь (на любом устройстве).', [t(other.name)])
+            : t('Все слова уже есть в вашем словаре 🎉')}
           <div className="mt-3">
             <button type="button" className="btn-ghost text-xs" onClick={state.reload}>
-              <RotateCcw className="h-3.5 w-3.5" /> Обновить
-            </button>
+              <RotateCcw className="h-3.5 w-3.5" />{' '}{t('Обновить')}</button>
           </div>
         </div>
       ) : (
@@ -138,39 +130,34 @@ export function SharedWordsModal({ open, other, state, mine, seen, onClose, onIm
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               className="input pl-9"
-              placeholder="Поиск по слову или переводу"
+              placeholder={t('Поиск по слову или переводу')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {(['all', ...WORD_TAGS] as const).map((t) => (
+            {(['all', ...WORD_TAGS] as const).map((tg) => (
               <button
-                key={t}
+                key={tg}
                 type="button"
-                onClick={() => setTag(t)}
+                onClick={() => setTag(tg)}
                 className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                  tag === t
+                  tag === tg
                     ? 'bg-indigo-600 text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
                 }`}
               >
-                {t === 'all' ? 'Все' : t}
+                {tg === 'all' ? t('Все') : tg}
               </button>
             ))}
           </div>
           <div className="flex items-center justify-between gap-2 text-sm text-slate-500">
-            <span>
-              Доступно: <b className="text-slate-800 dark:text-slate-200">{available.length}</b>
-              {visible.length !== available.length && ` · показано: ${visible.length}`}
+            <span>{t('Доступно:')}{' '}<b className="text-slate-800 dark:text-slate-200">{available.length}</b>
+              {visible.length !== available.length && t(' · показано: {0}', [visible.length])}
             </span>
             <span className="flex gap-1">
-              <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => setVisible(true)}>
-                Выбрать все
-              </button>
-              <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => setVisible(false)}>
-                Снять все
-              </button>
+              <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => setVisible(true)}>{t('Выбрать все')}</button>
+              <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => setVisible(false)}>{t('Снять все')}</button>
             </span>
           </div>
           <ul className="max-h-[45dvh] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
@@ -191,9 +178,7 @@ export function SharedWordsModal({ open, other, state, mine, seen, onClose, onIm
                         <span className="font-medium">{w.english}</span>
                         {w.transcription && <span className="text-xs text-slate-400">{w.transcription}</span>}
                         {!seen.has(key) && (
-                          <span className="rounded-full bg-emerald-100 px-1.5 text-[10px] font-semibold uppercase text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
-                            новое
-                          </span>
+                          <span className="rounded-full bg-emerald-100 px-1.5 text-[10px] font-semibold uppercase text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">{t('новое')}</span>
                         )}
                       </span>
                       <span className="block truncate text-sm text-slate-600 dark:text-slate-300">
@@ -208,7 +193,7 @@ export function SharedWordsModal({ open, other, state, mine, seen, onClose, onIm
                 </li>
               );
             })}
-            {visible.length === 0 && <li className="px-3 py-4 text-center text-sm text-slate-500">Ничего не найдено</li>}
+            {visible.length === 0 && <li className="px-3 py-4 text-center text-sm text-slate-500">{t('Ничего не найдено')}</li>}
           </ul>
         </div>
       )}

@@ -189,5 +189,6 @@ export function createInitialWords(now: number = Date.now()): WordItem[] {
     correctCount: 0,
     wrongCount: 0,
     createdAt: now - index,
+    lessonIds: [],
   }));
 }

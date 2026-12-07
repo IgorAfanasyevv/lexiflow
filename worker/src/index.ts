@@ -9,6 +9,8 @@ import Anthropic from '@anthropic-ai/sdk';
  * PUT  /shared/:profile  { words: SharedWord[] }                  — обновить свой список
  * POST /details  { words: [{ english, translations }] }  →  { details: [{ english, transcription, example, related }] }
  * POST /grammar  { words: [{ english, translations }] }  →  { items: [{ english, category, subCategory, level, … }] } — разбор служебных слов
+ * POST /writing/topic   { avoid?: string[] }                    →  { topic, theme }            — тема для эссе AMIRNET
+ * POST /writing/review  { topic, text, lang?: 'ru' | 'en' }     →  { wordCount, level, … }      — проверка эссе
  */
 
 interface Env {
@@ -279,6 +281,160 @@ async function handleGrammar(request: Request, env: Env, cors: Record<string, st
   }
 }
 
+/* ---------- Письмо: короткое эссе AMIRNET (12 минут, 90–120 слов) ---------- */
+
+const MAX_ESSAY = 4000;
+const MAX_TOPIC = 600;
+
+/** Слова считаются как в экзамене: всё, что разделено пробелами и содержит букву или цифру. */
+const countWords = (text: string): number => text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+
+const TOPIC_PROMPT = `You are an expert English examiner for the Israeli AMIRNET exam (NITE). You write prompts for the experimental 12-minute short writing task (90–120 words).
+
+Generate ONE realistic, academic-style opinion or situational writing prompt typical of AMIRNET.
+- Use general, non-specialized themes: education, technology, society, environment, work-life balance, health or modern habits.
+- Phrase it clearly in 1–2 sentences that ask the student to state an opinion, explain a preference, or discuss a cause or effect.
+- Do not include a sample answer, word limits or time limits in the prompt itself.
+- "theme" is a one- or two-word English label for the theme, e.g. "Technology".
+If the user lists topics to avoid, write something clearly different from them.`;
+
+const TOPIC_SCHEMA = {
+  type: 'object',
+  properties: { topic: { type: 'string' }, theme: { type: 'string' } },
+  required: ['topic', 'theme'],
+  additionalProperties: false,
+} as const;
+
+const reviewPrompt = (lang: 'ru' | 'en'): string => {
+  const language = lang === 'en' ? 'English' : 'Russian';
+  return `You are an expert English examiner and tutor for the Israeli AMIRNET exam (NITE). You evaluate the experimental 12-minute short writing task (target: 90–120 words).
+
+Analyze the student's text strictly by AMIRNET criteria: Task Achievement, Coherence & Cohesion, Lexical Resource, Grammatical Range & Accuracy.
+
+Write all explanations, verdicts and notes in ${language}. Keep every English example, quoted phrase, correction and the rewritten model text in English.
+
+Fill in the fields:
+- level: the estimated AMIRNET level, one of: ${lang === 'en' ? '"Advanced", "Upper-intermediate", "Intermediate", "Basic"' : '"Продвинутый", "Выше среднего", "Средний", "Начальный"'}.
+- levelNote: one sentence on the chances of getting the maximum writing bonus.
+- verdict: 1–2 sentences: the main strength and the main area for growth.
+- taskNote: one sentence on whether the text answers the prompt fully (if a prompt was given).
+- errors: every grammar, spelling and punctuation error. "original" is the exact phrase from the student's text, "corrected" is the fixed phrase, "explanation" briefly names the rule (articles, tenses, agreement, prepositions, punctuation, capitalization, word choice). Empty array if there are no errors.
+- vocabulary: 2–4 places where simple or repeated words can be replaced with more academic B2–C1 synonyms typical of AMIRNET: "original" (from the text), "better" (the improved phrase), "note" (why it is better).
+- cohesion: 2–4 sentences evaluating the linking words (however, furthermore, consequently, although…) and where the logic could flow more smoothly.
+- model: the student's text rewritten to a top-score academic level in 95–115 words. Keep the student's own ideas and arguments; do not invent new ones.
+
+The exact word count is given in the message; do not recount it. If the text is not an attempt at an English essay, say so in verdict and leave errors and vocabulary empty.`;
+};
+
+const REVIEW_SCHEMA = {
+  type: 'object',
+  properties: {
+    level: { type: 'string' },
+    levelNote: { type: 'string' },
+    verdict: { type: 'string' },
+    taskNote: { type: 'string' },
+    errors: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { original: { type: 'string' }, corrected: { type: 'string' }, explanation: { type: 'string' } },
+        required: ['original', 'corrected', 'explanation'],
+        additionalProperties: false,
+      },
+    },
+    vocabulary: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { original: { type: 'string' }, better: { type: 'string' }, note: { type: 'string' } },
+        required: ['original', 'better', 'note'],
+        additionalProperties: false,
+      },
+    },
+    cohesion: { type: 'string' },
+    model: { type: 'string' },
+  },
+  required: ['level', 'levelNote', 'verdict', 'taskNote', 'errors', 'vocabulary', 'cohesion', 'model'],
+  additionalProperties: false,
+} as const;
+
+function apiError(err: unknown, where: string, cors: Record<string, string>): Response {
+  console.error(`${where} failed:`, err instanceof Error ? `${err.name}: ${err.message}` : String(err));
+  if (err instanceof Anthropic.RateLimitError) return json({ error: 'rate_limited' }, 429, cors);
+  if (err instanceof Anthropic.APIError) return json({ error: 'api_error', status: err.status }, 502, cors);
+  return json({ error: 'internal' }, 500, cors);
+}
+
+/** POST /writing/topic { avoid?: string[] } → { topic, theme } */
+async function handleWritingTopic(request: Request, env: Env, cors: Record<string, string>): Promise<Response> {
+  let avoid: string[] = [];
+  try {
+    const body = (await request.json()) as { avoid?: unknown };
+    if (Array.isArray(body.avoid)) {
+      avoid = body.avoid.filter((x): x is string => typeof x === 'string').slice(0, 20).map((x) => x.slice(0, MAX_TOPIC));
+    }
+  } catch {
+    /* пустое тело — просто новая тема */
+  }
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+  const user = avoid.length
+    ? `Give me a new topic. Avoid these recent topics:\n${avoid.map((x) => `- ${x}`).join('\n')}`
+    : 'Give me a new topic.';
+  try {
+    const response = await client.beta.messages.create({
+      model: 'claude-opus-5-5',
+      max_tokens: 2000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: TOPIC_PROMPT,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: TOPIC_SCHEMA } },
+      messages: [{ role: 'user', content: user }],
+    });
+    const text = response.content.find((b) => b.type === 'text');
+    if (response.stop_reason === 'refusal' || !text || text.type !== 'text') return json({ error: 'empty_response' }, 502, cors);
+    const parsed = JSON.parse(text.text) as { topic: string; theme: string };
+    return json({ topic: parsed.topic, theme: parsed.theme }, 200, cors);
+  } catch (err) {
+    return apiError(err, 'writing topic', cors);
+  }
+}
+
+/** POST /writing/review { topic, text, lang } → разбор эссе */
+async function handleWritingReview(request: Request, env: Env, cors: Record<string, string>): Promise<Response> {
+  let topic = '';
+  let essay = '';
+  let lang: 'ru' | 'en' = 'ru';
+  try {
+    const body = (await request.json()) as { topic?: unknown; text?: unknown; lang?: unknown };
+    topic = str(body.topic, MAX_TOPIC).trim();
+    essay = typeof body.text === 'string' ? body.text.trim() : '';
+    if (body.lang === 'en') lang = 'en';
+  } catch {
+    essay = '';
+  }
+  if (!essay || essay.length > MAX_ESSAY) return json({ error: 'bad_request', max_chars: MAX_ESSAY }, 400, cors);
+
+  const wordCount = countWords(essay);
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+  const user = `${topic ? `Prompt: ${topic}\n\n` : 'Prompt: (not given)\n\n'}Exact word count: ${wordCount}\n\nStudent's text:\n<essay>\n${essay}\n</essay>`;
+  try {
+    const response = await client.beta.messages.create({
+      model: 'claude-opus-5-5',
+      max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: reviewPrompt(lang),
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: REVIEW_SCHEMA } },
+      messages: [{ role: 'user', content: user }],
+    });
+    const text = response.content.find((b) => b.type === 'text');
+    if (response.stop_reason === 'refusal' || !text || text.type !== 'text') return json({ error: 'empty_response' }, 502, cors);
+    return json({ wordCount, ...(JSON.parse(text.text) as Record<string, unknown>) }, 200, cors);
+  } catch (err) {
+    return apiError(err, 'writing review', cors);
+  }
+}
+
 function corsHeaders(origin: string | null, env: Env): Record<string, string> {
   const allowed = env.ALLOWED_ORIGINS.split(',').map((s) => s.trim());
   const headers: Record<string, string> = {
@@ -328,6 +484,14 @@ export default {
     if (url.pathname === '/grammar' && request.method === 'POST') {
       if (!cors['Access-Control-Allow-Origin']) return json({ error: 'forbidden_origin' }, 403, cors);
       return handleGrammar(request, env, cors);
+    }
+    if (url.pathname === '/writing/topic' && request.method === 'POST') {
+      if (!cors['Access-Control-Allow-Origin']) return json({ error: 'forbidden_origin' }, 403, cors);
+      return handleWritingTopic(request, env, cors);
+    }
+    if (url.pathname === '/writing/review' && request.method === 'POST') {
+      if (!cors['Access-Control-Allow-Origin']) return json({ error: 'forbidden_origin' }, 403, cors);
+      return handleWritingReview(request, env, cors);
     }
     if (url.pathname === '/details' && request.method === 'POST') {
       if (!cors['Access-Control-Allow-Origin']) return json({ error: 'forbidden_origin' }, 403, cors);

@@ -8,6 +8,7 @@ import { translate } from '../../../utils/phonetics';
 import { FeedbackBox, HotkeyHint, OptionGrid, ProgressBar } from '../../ui';
 import type { ModeProps } from '../modeTypes';
 
+import { t } from '../../../i18n';
 interface GapItem {
   word: WordItem;
   gap: GapResult;
@@ -164,17 +165,13 @@ export function GapFillMode({ words, pool, onAnswer, onFinish }: ModeProps) {
             className={`seg-item ${inputMode === 'choice' ? 'seg-item-active' : ''}`}
             onClick={() => setInputMode('choice')}
             disabled={result !== null}
-          >
-            4 варианта
-          </button>
+          >{t('4 варианта')}</button>
           <button
             type="button"
             className={`seg-item ${inputMode === 'type' ? 'seg-item-active' : ''}`}
             onClick={() => setInputMode('type')}
             disabled={result !== null}
-          >
-            Вписать слово
-          </button>
+          >{t('Вписать слово')}</button>
         </div>
         <span className="text-sm text-slate-500">
           {index + 1} / {items.length}
@@ -183,8 +180,7 @@ export function GapFillMode({ words, pool, onAnswer, onFinish }: ModeProps) {
       <ProgressBar value={index} max={items.length} />
 
       <div className="card space-y-6 p-6 sm:p-10">
-        <div className="text-center text-sm text-slate-500">
-          Подсказка: <b className="text-indigo-700 dark:text-indigo-300">{item.word.translations.join(', ')}</b>
+        <div className="text-center text-sm text-slate-500">{t('Подсказка:')}{' '}<b className="text-indigo-700 dark:text-indigo-300">{item.word.translations.join(', ')}</b>
         </div>
         <p className="text-center text-xl leading-relaxed sm:text-2xl">
           {before}
@@ -205,8 +201,7 @@ export function GapFillMode({ words, pool, onAnswer, onFinish }: ModeProps) {
         {hints > 0 && !result && (
           <p className="-mt-3 flex items-start justify-center gap-1.5 text-center text-sm text-amber-700 dark:text-amber-300">
             <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              Букв: {maxHints}
+            <span>{t('Букв:')}{' '}{maxHints}
               {item.word.association && hints >= 2 && <> · {item.word.association}</>}
             </span>
           </p>
@@ -217,10 +212,9 @@ export function GapFillMode({ words, pool, onAnswer, onFinish }: ModeProps) {
             <Languages className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
             {translating ? (
               <span className="flex items-center gap-1.5">
-                <Loader2 className="h-4 w-4 animate-spin" /> Перевожу…
-              </span>
+                <Loader2 className="h-4 w-4 animate-spin" />{' '}{t('Перевожу…')}</span>
             ) : (
-              <span>{translation ?? 'Не удалось получить перевод — проверьте интернет.'}</span>
+              <span>{translation ?? t('Не удалось получить перевод — проверьте интернет.')}</span>
             )}
           </p>
         )}
@@ -231,13 +225,13 @@ export function GapFillMode({ words, pool, onAnswer, onFinish }: ModeProps) {
             className="btn-ghost text-amber-600 dark:text-amber-400"
             onClick={takeHint}
             disabled={result !== null || hints >= maxHints}
-            title="Каждая подсказка открывает ещё одну букву (очков за ответ меньше)"
+            title={t('Каждая подсказка открывает ещё одну букву (очков за ответ меньше)')}
           >
             <Lightbulb className="h-4 w-4" />
-            {hints === 0 ? 'Подсказка' : hints >= maxHints ? 'Больше подсказок нет' : 'Ещё буква'}
+            {hints === 0 ? t('Подсказка') : hints >= maxHints ? t('Больше подсказок нет') : t('Ещё буква')}
           </button>
           <button type="button" className="btn-ghost text-indigo-600 dark:text-indigo-400" onClick={toggleTranslation}>
-            <Languages className="h-4 w-4" /> {showTranslation ? 'Скрыть перевод' : 'Перевод предложения'}
+            <Languages className="h-4 w-4" /> {showTranslation ? t('Скрыть перевод') : t('Перевод предложения')}
           </button>
         </div>
 
@@ -256,7 +250,7 @@ export function GapFillMode({ words, pool, onAnswer, onFinish }: ModeProps) {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               readOnly={result !== null}
-              placeholder="Впишите пропущенное слово"
+              placeholder={t('Впишите пропущенное слово')}
               autoComplete="off"
               autoCapitalize="off"
               spellCheck={false}
@@ -273,30 +267,27 @@ export function GapFillMode({ words, pool, onAnswer, onFinish }: ModeProps) {
         {result && (
           <div className="space-y-3">
             {result.correct ? (
-              <FeedbackBox tone={result.typo ? 'warning' : 'success'} title={result.typo ? 'Засчитано с опечаткой' : 'Верно!'}>
+              <FeedbackBox tone={result.typo ? 'warning' : 'success'} title={result.typo ? t('Засчитано с опечаткой') : t('Верно!')}>
                 {result.typo && (
-                  <>
-                    Правильно: <b>{item.gap.answer}</b>
+                  <>{t('Правильно:')}{' '}<b>{item.gap.answer}</b>
                   </>
                 )}
               </FeedbackBox>
             ) : (
-              <FeedbackBox tone="error" title="Неверно">
-                Правильно: <b>{item.gap.answer}</b> ({item.word.english})
+              <FeedbackBox tone="error" title={t('Неверно')}>{t('Правильно:')}{' '}<b>{item.gap.answer}</b> ({item.word.english})
               </FeedbackBox>
             )}
-            <button type="button" className="btn-primary w-full" onClick={next}>
-              Далее <ArrowRight className="h-4 w-4" />
+            <button type="button" className="btn-primary w-full" onClick={next}>{t('Далее')}{' '}<ArrowRight className="h-4 w-4" />
             </button>
           </div>
         )}
       </div>
       <HotkeyHint
         items={[
-          ['1–4', 'выбрать вариант'],
-          ['Enter', 'проверить / далее'],
-          ['H', 'подсказка'],
-          ['T', 'перевод'],
+          ['1–4', t('выбрать вариант')],
+          ['Enter', t('проверить / далее')],
+          ['H', t('подсказка')],
+          ['T', t('перевод')],
         ]}
       />
     </div>

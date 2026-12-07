@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { t } from '../i18n';
 /* Минимальные типы Web Speech Recognition API (в lib.dom их нет). */
 interface RecognitionAlternative {
   transcript: string;
@@ -63,15 +64,15 @@ export function useSpeechRecognition(lang = 'en-US') {
         setStatus('error');
         setError(
           e.error === 'not-allowed' || e.error === 'service-not-allowed'
-            ? 'Нет доступа к микрофону — разрешите его в настройках браузера.'
+            ? t('Нет доступа к микрофону — разрешите его в настройках браузера.')
             : e.error === 'no-speech'
-              ? 'Ничего не услышал. Попробуйте ещё раз, чуть громче.'
-              : 'Не получилось распознать. Попробуйте ещё раз.',
+              ? t('Ничего не услышал. Попробуйте ещё раз, чуть громче.')
+              : t('Не получилось распознать. Попробуйте ещё раз.'),
         );
       };
       rec.onend = () => {
         setStatus((s) => (s === 'listening' ? 'idle' : s));
-        if (!gotResult) setError((prev) => prev ?? 'Ничего не услышал. Попробуйте ещё раз.');
+        if (!gotResult) setError((prev) => prev ?? t('Ничего не услышал. Попробуйте ещё раз.'));
       };
       recRef.current = rec;
       setError(null);
@@ -80,7 +81,7 @@ export function useSpeechRecognition(lang = 'en-US') {
         rec.start();
       } catch {
         setStatus('error');
-        setError('Микрофон занят. Попробуйте ещё раз.');
+        setError(t('Микрофон занят. Попробуйте ещё раз.'));
       }
     },
     [lang],

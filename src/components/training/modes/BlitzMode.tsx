@@ -7,6 +7,7 @@ import type { WordItem } from '../../../types';
 import { HotkeyHint, OptionGrid, ProgressBar } from '../../ui';
 import type { ModeProps } from '../modeTypes';
 
+import { t } from '../../../i18n';
 const DURATION_SEC = 60;
 const LIVES = 3;
 const BASE_POINTS = 10;
@@ -105,23 +106,19 @@ export function BlitzMode({ words, pool, onAnswer, onFinish, resumeState, onStat
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white">
           <Zap className="h-8 w-8" />
         </div>
-        <h2 className="text-2xl font-bold">Блиц-спринт: 60 секунд</h2>
-        <p className="mx-auto max-w-md text-sm text-slate-500">
-          Выбирайте перевод как можно быстрее. 3 жизни. Серия из 3 верных — множитель ×2, из 6 — ×3.
-          {recordAtStart > 0 && (
+        <h2 className="text-2xl font-bold">{t('Блиц-спринт: 60 секунд')}</h2>
+        <p className="mx-auto max-w-md text-sm text-slate-500">{t('Выбирайте перевод как можно быстрее. 3 жизни. Серия из 3 верных — множитель ×2, из 6 — ×3.')}{recordAtStart > 0 && (
             <>
-              <br />
-              Ваш рекорд: <b>{recordAtStart}</b>
+              <br />{t('Ваш рекорд:')}{' '}<b>{recordAtStart}</b>
             </>
           )}
         </p>
         {resumeState && (
-          <p className="text-sm font-medium text-indigo-700 dark:text-indigo-300">
-            Продолжение: осталось {timeLeft} с · жизней {lives} · очков {score}
+          <p className="text-sm font-medium text-indigo-700 dark:text-indigo-300">{t('Продолжение: осталось')}{' '}{timeLeft}{' '}{t('с · жизней')}{' '}{lives}{' '}{t('· очков')}{' '}{score}
           </p>
         )}
         <button type="button" className="btn-primary px-8 py-3 text-base" onClick={() => setStarted(true)} autoFocus>
-          <Play className="h-5 w-5" /> {resumeState ? 'Продолжить (Enter)' : 'Старт (Enter)'}
+          <Play className="h-5 w-5" /> {resumeState ? t('Продолжить (Enter)') : t('Старт (Enter)')}
         </button>
       </div>
     );
@@ -137,7 +134,7 @@ export function BlitzMode({ words, pool, onAnswer, onFinish, resumeState, onStat
           <span className={`text-2xl font-bold tabular-nums ${timeLeft <= 10 ? 'text-coral-600' : ''}`}>{timeLeft}</span>
         </div>
         <div className="text-center">
-          <div className="text-xs text-slate-500">Очки</div>
+          <div className="text-xs text-slate-500">{t('Очки')}</div>
           <div className="relative text-2xl font-bold tabular-nums">
             {score}
             {lastGain !== null && picked !== null && (
@@ -163,7 +160,7 @@ export function BlitzMode({ words, pool, onAnswer, onFinish, resumeState, onStat
 
       <div className="card space-y-6 p-6 sm:p-10">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Выберите перевод</span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">{t('Выберите перевод')}</span>
           <span
             className={`chip py-1 text-sm transition ${
               multiplier > 1
@@ -171,7 +168,7 @@ export function BlitzMode({ words, pool, onAnswer, onFinish, resumeState, onStat
                 : 'bg-slate-100 text-slate-500 dark:bg-slate-800'
             }`}
           >
-            <Zap className="h-3.5 w-3.5" /> Комбо {combo} · ×{multiplier}
+            <Zap className="h-3.5 w-3.5" />{' '}{t('Комбо')}{' '}{combo} · ×{multiplier}
           </span>
         </div>
         <h2 className="text-center text-4xl font-bold tracking-tight">{question.word.english}</h2>
@@ -184,10 +181,10 @@ export function BlitzMode({ words, pool, onAnswer, onFinish, resumeState, onStat
           disabled={ended}
         />
         {ended && (
-          <p className="text-center text-lg font-semibold text-coral-600">{lives <= 0 ? 'Жизни закончились!' : 'Время вышло!'}</p>
+          <p className="text-center text-lg font-semibold text-coral-600">{lives <= 0 ? t('Жизни закончились!') : t('Время вышло!')}</p>
         )}
       </div>
-      <HotkeyHint items={[['1–4', 'выбрать перевод']]} />
+      <HotkeyHint items={[['1–4', t('выбрать перевод')]]} />
     </div>
   );
 }

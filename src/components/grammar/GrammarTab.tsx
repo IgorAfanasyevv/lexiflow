@@ -11,16 +11,17 @@ import {
   type GrammarLevel,
   type GrammarWord,
 } from '../../data/grammarWords';
-import { normalizeAnswer } from '../../utils/learningHelpers';
+import { wordKey } from '../../utils/learningHelpers';
 import { EmptyState, SpeakButton, Stars } from '../ui';
 import { GrammarFlashcards } from './GrammarFlashcards';
 import { GrammarQuiz } from './GrammarQuiz';
 
+import { t } from '../../i18n';
 type CategoryFilter = 'all' | GrammarCategory;
 type LevelFilter = 'all' | 'A' | 'B' | 'C';
 
 const LEVEL_FILTERS: ReadonlyArray<{ id: LevelFilter; label: string }> = [
-  { id: 'all', label: 'Все уровни' },
+  { id: 'all', get label() { return t('Все уровни'); } },
   { id: 'A', label: 'A1–A2' },
   { id: 'B', label: 'B1–B2' },
   { id: 'C', label: 'C1' },
@@ -80,7 +81,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 function GrammarCard({ item, srsLevel }: { item: GrammarWord; srsLevel: SRSLevel | null }) {
   const store = useStore();
   const [showRu, setShowRu] = useState(false);
-  const inDictionary = store.words.find((w) => normalizeAnswer(w.english) === normalizeAnswer(item.word));
+  const inDictionary = store.words.find((w) => wordKey(w.english) === wordKey(item.word));
 
   const addToDictionary = (): void => {
     store.addWord(grammarToDraft(item));
@@ -99,7 +100,7 @@ function GrammarCard({ item, srsLevel }: { item: GrammarWord; srsLevel: SRSLevel
           {srsLevel !== null && <Stars level={srsLevel} className="mt-1" />}
         </div>
         <div className="order-first flex flex-wrap gap-1 sm:order-none sm:shrink-0 sm:justify-end">
-          <span className="chip bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">{item.subCategory}</span>
+          <span className="chip bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">{t(item.subCategory)}</span>
           <span className={`chip ${LEVEL_STYLE[item.level]}`}>{item.level}</span>
         </div>
       </div>
@@ -112,7 +113,7 @@ function GrammarCard({ item, srsLevel }: { item: GrammarWord; srsLevel: SRSLevel
       <div className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/60">
         <div className="flex items-start gap-2">
           <p className="flex-1">{highlight(item.exampleEn, item.word)}</p>
-          <SpeakButton text={item.exampleEn} size="sm" title="Озвучить пример" />
+          <SpeakButton text={item.exampleEn} size="sm" title={t('Озвучить пример')} />
         </div>
         {showRu ? (
           <button
@@ -128,8 +129,7 @@ function GrammarCard({ item, srsLevel }: { item: GrammarWord; srsLevel: SRSLevel
             className="mt-2 flex items-center gap-1.5 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
             onClick={() => setShowRu(true)}
           >
-            <Eye className="h-3.5 w-3.5" /> Показать перевод
-          </button>
+            <Eye className="h-3.5 w-3.5" />{' '}{t('Показать перевод')}</button>
         )}
       </div>
 
@@ -137,8 +137,7 @@ function GrammarCard({ item, srsLevel }: { item: GrammarWord; srsLevel: SRSLevel
         <span className="text-xs text-slate-500 dark:text-slate-400">{categoryLabel(item.category)}</span>
         {!inDictionary && (
           <button type="button" className="btn-secondary px-3 py-1.5" onClick={addToDictionary}>
-            <Plus className="h-4 w-4" /> В словарь
-          </button>
+            <Plus className="h-4 w-4" />{' '}{t('В словарь')}</button>
         )}
       </div>
     </article>
@@ -172,7 +171,7 @@ export function GrammarTab({ extra }: { extra: readonly GrammarWord[] }) {
     [source, category],
   );
   const dueCount = filtered.filter((w) => isGrammarDue(progress, w.id)).length;
-  const quizTitle = category === 'all' ? 'Все категории' : categoryLabel(category);
+  const quizTitle = category === 'all' ? t('Все категории') : categoryLabel(category);
 
   return (
     <div className="space-y-4">
@@ -180,11 +179,8 @@ export function GrammarTab({ extra }: { extra: readonly GrammarWord[] }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-bold">
-              <Puzzle className="h-5 w-5 text-indigo-500" /> Грамматические слова
-            </h2>
-            <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
-              Слова-связки, предлоги, наречия степени и маркеры речи, которые делают английский естественным
-            </p>
+              <Puzzle className="h-5 w-5 text-indigo-500" />{' '}{t('Грамматические слова')}</h2>
+            <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{t('Слова-связки, предлоги, наречия степени и маркеры речи, которые делают английский естественным')}</p>
           </div>
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
             <button
@@ -192,26 +188,25 @@ export function GrammarTab({ extra }: { extra: readonly GrammarWord[] }) {
               className="btn-secondary"
               onClick={() => setCardsOpen(true)}
               disabled={filtered.length === 0}
-              title="Умные карточки по словам, которые сейчас показаны: новые и те, что пора повторить"
+              title={t('Умные карточки по словам, которые сейчас показаны: новые и те, что пора повторить')}
             >
-              <Layers className="h-4 w-4 shrink-0" /> <span className="sm:hidden">Карточки</span>
-              <span className="hidden sm:inline">Умные карточки</span>
+              <Layers className="h-4 w-4 shrink-0" /> <span className="sm:hidden">{t('Карточки')}</span>
+              <span className="hidden sm:inline">{t('Умные карточки')}</span>
               {dueCount > 0 && <span className="rounded-full bg-indigo-600 px-1.5 text-xs text-white">{dueCount}</span>}
             </button>
             <button type="button" className="btn-primary" onClick={() => setQuizOpen(true)}>
-              <Dumbbell className="h-4 w-4" /> <span className="sm:hidden">Квиз</span>
-              <span className="hidden sm:inline">Тренировать: {quizTitle.toLowerCase()}</span>
+              <Dumbbell className="h-4 w-4" /> <span className="sm:hidden">{t('Квиз')}</span>
+              <span className="hidden sm:inline">{t('Тренировать:')}{' '}{quizTitle.toLowerCase()}</span>
             </button>
           </div>
         </div>
 
         <div className="scroll-strip -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-1 sm:px-1">
-          <Chip active={category === 'all'} onClick={() => setCategory('all')}>
-            Все <span className="opacity-70">{countFor('all')}</span>
+          <Chip active={category === 'all'} onClick={() => setCategory('all')}>{t('Все')}{' '}<span className="opacity-70">{countFor('all')}</span>
           </Chip>
           {GRAMMAR_CATEGORIES.map((c) => (
             <Chip key={c.id} active={category === c.id} onClick={() => setCategory(c.id)}>
-              {c.label} <span className="opacity-70">{countFor(c.id)}</span>
+              {categoryLabel(c.id)} <span className="opacity-70">{countFor(c.id)}</span>
             </Chip>
           ))}
         </div>
@@ -224,10 +219,10 @@ export function GrammarTab({ extra }: { extra: readonly GrammarWord[] }) {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Поиск по английскому слову или переводу…"
+              placeholder={t('Поиск по английскому слову или переводу…')}
             />
           </div>
-          <div className="flex rounded-xl bg-slate-200 p-0.5 dark:bg-slate-800" role="group" aria-label="Уровень">
+          <div className="flex rounded-xl bg-slate-200 p-0.5 dark:bg-slate-800" role="group" aria-label={t('Уровень')}>
             {LEVEL_FILTERS.map((l) => (
               <button
                 key={l.id}
@@ -248,7 +243,7 @@ export function GrammarTab({ extra }: { extra: readonly GrammarWord[] }) {
       </div>
 
       {filtered.length === 0 ? (
-        <EmptyState icon={SearchX} title="Ничего не нашлось" text="Попробуйте другую категорию, уровень или запрос." />
+        <EmptyState icon={SearchX} title={t('Ничего не нашлось')} text={t('Попробуйте другую категорию, уровень или запрос.')} />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((item) => (
@@ -259,7 +254,7 @@ export function GrammarTab({ extra }: { extra: readonly GrammarWord[] }) {
 
       {cardsOpen && (
         <GrammarFlashcards
-          title={category === 'all' ? 'Все категории' : categoryLabel(category)}
+          title={category === 'all' ? t('Все категории') : categoryLabel(category)}
           words={filtered}
           progress={progress}
           onGrade={grade}

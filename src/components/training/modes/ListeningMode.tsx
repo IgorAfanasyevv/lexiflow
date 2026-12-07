@@ -6,6 +6,7 @@ import { checkAnswer, type AnswerVerdict } from '../../../utils/learningHelpers'
 import { FeedbackBox, HotkeyHint, ProgressBar, SpeakButton } from '../../ui';
 import type { ModeProps } from '../modeTypes';
 
+import { t } from '../../../i18n';
 /** Режим «Диктант на слух»: слово звучит — нужно написать его по-английски. */
 export function ListeningMode({ words, onAnswer, onFinish }: ModeProps) {
   const [index, setIndex] = useState(0);
@@ -74,7 +75,7 @@ export function ListeningMode({ words, onAnswer, onFinish }: ModeProps) {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-sm text-slate-500">Напишите слово, которое слышите</span>
+        <span className="text-sm text-slate-500">{t('Напишите слово, которое слышите')}</span>
         <span className="text-sm text-slate-500">
           {index + 1} / {words.length}
         </span>
@@ -83,17 +84,15 @@ export function ListeningMode({ words, onAnswer, onFinish }: ModeProps) {
 
       <div className="card space-y-6 p-6 sm:p-10">
         {!supported && (
-          <FeedbackBox tone="warning" title="Браузер не умеет озвучивать текст">
-            Попробуйте Chrome, Safari или Edge.
-          </FeedbackBox>
+          <FeedbackBox tone="warning" title={t('Браузер не умеет озвучивать текст')}>{t('Попробуйте Chrome, Safari или Edge.')}</FeedbackBox>
         )}
         <div className="flex flex-col items-center gap-3">
           <button
             type="button"
             onClick={() => speak(word.english)}
             className="flex h-20 w-20 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg transition hover:scale-105 hover:bg-indigo-700"
-            aria-label="Прослушать ещё раз"
-            title="Прослушать ещё раз"
+            aria-label={t('Прослушать ещё раз')}
+            title={t('Прослушать ещё раз')}
           >
             <Headphones className="h-9 w-9" />
           </button>
@@ -101,9 +100,7 @@ export function ListeningMode({ words, onAnswer, onFinish }: ModeProps) {
             type="button"
             className="btn-ghost text-sm"
             onClick={() => speak(word.english, 'en-US', SPEECH_RATE.slow)}
-          >
-            🐌 Медленнее
-          </button>
+          >{t('🐌 Медленнее')}</button>
           {hintUsed && !verdict && (
             <p className="animate-pop text-lg font-semibold text-indigo-700 dark:text-indigo-300">
               {word.translations.join(', ')}
@@ -130,17 +127,15 @@ export function ListeningMode({ words, onAnswer, onFinish }: ModeProps) {
           {!verdict ? (
             <div className="flex gap-2">
               <button type="button" className="btn-secondary" onClick={() => setHintUsed(true)} disabled={hintUsed}>
-                <HelpCircle className="h-4 w-4" /> Подсказка (перевод)
-              </button>
+                <HelpCircle className="h-4 w-4" />{' '}{t('Подсказка (перевод)')}</button>
               <button type="submit" className="btn-primary flex-1" disabled={!input.trim()}>
-                <Check className="h-4 w-4" /> Проверить
-              </button>
+                <Check className="h-4 w-4" />{' '}{t('Проверить')}</button>
             </div>
           ) : (
             <div className="space-y-3">
-              {verdict === 'exact' && <FeedbackBox tone="success" title="Верно! 🎉" />}
-              {verdict === 'typo' && <FeedbackBox tone="warning" title="Засчитано, но с опечаткой" />}
-              {verdict === 'wrong' && <FeedbackBox tone="error" title="Неверно" />}
+              {verdict === 'exact' && <FeedbackBox tone="success" title={t('Верно! 🎉')} />}
+              {verdict === 'typo' && <FeedbackBox tone="warning" title={t('Засчитано, но с опечаткой')} />}
+              {verdict === 'wrong' && <FeedbackBox tone="error" title={t('Неверно')} />}
               <div className="rounded-xl bg-slate-50 p-4 text-center dark:bg-slate-800/60">
                 <div className="flex items-center justify-center gap-1">
                   <span className="text-2xl font-bold">{word.english}</span>
@@ -152,8 +147,7 @@ export function ListeningMode({ words, onAnswer, onFinish }: ModeProps) {
                 )}
                 <div className="mt-1 text-sm text-slate-600 dark:text-slate-300">{word.translations.join(', ')}</div>
               </div>
-              <button type="submit" className="btn-primary w-full">
-                Далее <ArrowRight className="h-4 w-4" />
+              <button type="submit" className="btn-primary w-full">{t('Далее')}{' '}<ArrowRight className="h-4 w-4" />
               </button>
             </div>
           )}
@@ -161,8 +155,8 @@ export function ListeningMode({ words, onAnswer, onFinish }: ModeProps) {
       </div>
       <HotkeyHint
         items={[
-          ['Enter', 'проверить / далее'],
-          ['Space', 'прослушать (вне поля)'],
+          ['Enter', t('проверить / далее')],
+          ['Space', t('прослушать (вне поля)')],
         ]}
       />
     </div>

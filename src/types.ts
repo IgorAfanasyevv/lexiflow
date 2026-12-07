@@ -34,6 +34,18 @@ export interface WordItem {
   correctCount: number;
   wrongCount: number;
   createdAt: number;
+  /** Уроки (id из списка уроков), к которым относится слово. */
+  lessonIds: string[];
+}
+
+/** Урок: группа слов с датой, например «Урок 07.12.26». */
+export interface Lesson {
+  id: string;
+  /** Локальная дата урока YYYY-MM-DD. */
+  date: string;
+  /** Необязательное название, например «Present Perfect». */
+  title: string;
+  createdAt: number;
 }
 
 /** Черновик слова из формы (переводы — строкой через запятую). */
@@ -65,6 +77,7 @@ export type WordFilter =
   | { kind: 'srs' }
   | { kind: 'hard' }
   | { kind: 'tag'; tag: WordTag }
+  | { kind: 'lesson'; lessonId: string }
   | { kind: 'custom'; ids: string[]; label: string };
 
 /** Оценка в SRS-карточках: «Не помню», «Трудно», «Легко». */
@@ -110,7 +123,7 @@ export type RecordKind = 'blitz' | 'survival';
 
 export type Theme = 'light' | 'dark';
 
-export type TabId = 'dictionary' | 'grammar' | 'training' | 'progress';
+export type TabId = 'dictionary' | 'grammar' | 'training' | 'writing' | 'progress';
 
 /** Конфигурация запущенной сессии тренировки. */
 export interface SessionConfig {
@@ -136,4 +149,5 @@ export interface BackupFile {
   words: WordItem[];
   stats: UserStats;
   dailyGoal: number;
+  lessons?: Lesson[];
 }

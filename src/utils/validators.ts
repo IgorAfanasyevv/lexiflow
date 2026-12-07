@@ -1,5 +1,5 @@
-import { WORD_TAGS, type BackupFile, type DailyLog, type UserStats, type WordItem, type WordTag } from '../types';
-import { generateId, splitTranslations, toSRSLevel } from './learningHelpers';
+import { WORD_TAGS, type BackupFile, type DailyLog, type Lesson, type UserStats, type WordItem, type WordTag } from '../types';
+import { dedupeWords, generateId, splitTranslations, toSRSLevel } from './learningHelpers';
 import { createEmptyStats } from './statsHelpers';
 
 /* Безопасный разбор данных из localStorage и JSON-бэкапов (unknown → строгие типы). */
@@ -43,12 +43,29 @@ export function normalizeWord(value: unknown): WordItem | null {
     correctCount: Math.max(0, asNumber(value.correctCount)),
     wrongCount: Math.max(0, asNumber(value.wrongCount)),
     createdAt: asNumber(value.createdAt, now),
+    lessonIds: Array.isArray(value.lessonIds)
+      ? value.lessonIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
+      : [],
   };
+}
+
+function parseLesson(value: unknown): Lesson | null {
+  if (!isRecord(value)) return null;
+  const id = asString(value.id);
+  const date = asString(value.date);
+  if (!id || !/^d{4}-d{2}-d{2}$/.test(date)) return null;
+  return { id, date, title: asString(value.title).trim(), createdAt: asNumber(value.createdAt, Date.now()) };
+}
+
+export function parseLessonList(value: unknown): Lesson[] | null {
+  if (!Array.isArray(value)) return null;
+  return value.map(parseLesson).filter((l): l is Lesson => l !== null);
 }
 
 export function parseWordList(value: unknown): WordItem[] | null {
   if (!Array.isArray(value)) return null;
-  return value.map(normalizeWord).filter((w): w is WordItem => w !== null);
+  // Дубликаты, попавшие в словарь раньше, склеиваются при загрузке.
+  return dedupeWords(value.map(normalizeWord).filter((w): w is WordItem => w !== null));
 }
 
 function parseLog(value: unknown): DailyLog | null {
@@ -93,13 +110,14 @@ export interface ParsedBackup {
   words: WordItem[];
   stats: UserStats | null;
   dailyGoal: number | null;
+  lessons: Lesson[];
 }
 
 /** Принимает как полный бэкап LexiFlow, так и просто массив слов. */
 export function parseBackup(value: unknown): ParsedBackup | null {
   if (Array.isArray(value)) {
     const words = parseWordList(value);
-    return words ? { words, stats: null, dailyGoal: null } : null;
+    return words ? { words, stats: null, dailyGoal: null, lessons: [] } : null;
   }
   if (!isRecord(value)) return null;
   const words = parseWordList(value.words);
@@ -108,10 +126,11 @@ export function parseBackup(value: unknown): ParsedBackup | null {
     words,
     stats: parseStats(value.stats),
     dailyGoal: parsePositiveInt(value.dailyGoal),
+    lessons: parseLessonList(value.lessons) ?? [],
   };
 }
 
-export function createBackup(words: WordItem[], stats: UserStats, dailyGoal: number): BackupFile {
+export function createBackup(words: WordItem[], stats: UserStats, dailyGoal: number, lessons: Lesson[] = []): BackupFile {
   return {
     app: 'lexiflow',
     version: 1,
@@ -119,5 +138,6 @@ export function createBackup(words: WordItem[], stats: UserStats, dailyGoal: num
     words,
     stats,
     dailyGoal,
+    lessons,
   };
 }

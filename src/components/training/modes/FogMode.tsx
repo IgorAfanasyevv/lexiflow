@@ -13,6 +13,7 @@ import {
 import { FeedbackBox, HotkeyHint, ProgressBar, SpeakButton } from '../../ui';
 import type { ModeProps } from '../modeTypes';
 
+import { t } from '../../../i18n';
 interface FogResult {
   correct: boolean;
   typo: boolean;
@@ -89,8 +90,7 @@ export function FogMode({ words, onAnswer, onFinish }: ModeProps) {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between text-sm text-slate-500">
-        <span>
-          Набрано очков: <b className="text-slate-900 dark:text-slate-100">{total}</b>
+        <span>{t('Набрано очков:')}{' '}<b className="text-slate-900 dark:text-slate-100">{total}</b>
         </span>
         <span>
           {index + 1} / {words.length}
@@ -100,7 +100,7 @@ export function FogMode({ words, onAnswer, onFinish }: ModeProps) {
 
       <div className="card space-y-7 p-6 sm:p-10">
         <div className="space-y-2 text-center">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Угадайте слово</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">{t('Угадайте слово')}</div>
           <h2 className="text-2xl font-bold text-indigo-700 sm:text-3xl dark:text-indigo-300">{word.translations.join(', ')}</h2>
         </div>
 
@@ -133,21 +133,17 @@ export function FogMode({ words, onAnswer, onFinish }: ModeProps) {
 
         {!result && (
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <span className="chip bg-indigo-50 py-1 text-sm text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
-              Можно получить: {potential} баллов
-            </span>
+            <span className="chip bg-indigo-50 py-1 text-sm text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">{t('Можно получить:')}{' '}{potential}{' '}{t('баллов')}</span>
             <button
               type="button"
               className="btn-secondary"
               onClick={() => setExtra((x) => Math.min(maxExtra, x + 1))}
               disabled={extra >= maxExtra}
             >
-              <CloudFog className="h-4 w-4" /> Ещё буква (−15)
-            </button>
+              <CloudFog className="h-4 w-4" />{' '}{t('Ещё буква (−15)')}</button>
             {word.association && !assocShown && (
               <button type="button" className="btn-ghost text-amber-600" onClick={() => setAssocShown(true)}>
-                <Lightbulb className="h-4 w-4" /> Ассоциация (−10)
-              </button>
+                <Lightbulb className="h-4 w-4" />{' '}{t('Ассоциация (−10)')}</button>
             )}
           </div>
         )}
@@ -165,16 +161,16 @@ export function FogMode({ words, onAnswer, onFinish }: ModeProps) {
                 className="input py-3 text-center text-lg"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Введите слово целиком"
+                placeholder={t('Введите слово целиком')}
                 autoComplete="off"
                 autoCapitalize="off"
                 spellCheck={false}
                 lang="en"
               />
-              <button type="submit" className="btn-primary" disabled={!input.trim()} aria-label="Проверить">
+              <button type="submit" className="btn-primary" disabled={!input.trim()} aria-label={t('Проверить')}>
                 <Check className="h-5 w-5" />
               </button>
-              <button type="button" className="btn-ghost text-coral-600" onClick={() => finishWord(false, false)} title="Сдаться">
+              <button type="button" className="btn-ghost text-coral-600" onClick={() => finishWord(false, false)} title={t('Сдаться')}>
                 <Eye className="h-5 w-5" />
               </button>
             </div>
@@ -182,21 +178,20 @@ export function FogMode({ words, onAnswer, onFinish }: ModeProps) {
             <>
               <FeedbackBox
                 tone={result.correct ? (result.typo ? 'warning' : 'success') : 'error'}
-                title={result.correct ? `+${result.points} баллов${result.typo ? ' (с опечаткой)' : ''}` : 'Туман не рассеялся'}
+                title={result.correct ? t('+{0} баллов{1}', [result.points, result.typo ? t(' (с опечаткой)') : '']) : t('Туман не рассеялся')}
               >
                 <span className="inline-flex items-center gap-1">
                   <b>{word.english}</b> <SpeakButton text={word.english} size="sm" />
                 </span>
                 {word.example && <div className="italic opacity-80">{word.example}</div>}
               </FeedbackBox>
-              <button type="submit" className="btn-primary w-full">
-                Далее <ArrowRight className="h-4 w-4" />
+              <button type="submit" className="btn-primary w-full">{t('Далее')}{' '}<ArrowRight className="h-4 w-4" />
               </button>
             </>
           )}
         </form>
       </div>
-      <HotkeyHint items={[['Enter', 'проверить / далее']]} />
+      <HotkeyHint items={[['Enter', t('проверить / далее')]]} />
     </div>
   );
 }

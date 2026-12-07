@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Brain, CalendarClock, History, Play, StepForward, Tag, TriangleAlert, X } from 'lucide-react';
+import { BookOpen, Brain, CalendarClock, CalendarDays, History, Play, StepForward, Tag, TriangleAlert, X } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { WORD_TAGS, type SessionConfig, type TrainingMode, type WordFilter, type WordTag } from '../../types';
-import { eligibleForMode, filterWords, OPTION_MODES, prepareSessionWords } from '../../utils/learningHelpers';
+import { eligibleForMode, filterWords, lessonLabel, OPTION_MODES, prepareSessionWords } from '../../utils/learningHelpers';
 import { isWordTag } from '../../utils/validators';
 import type { SavedSession } from '../../hooks/useSavedSessions';
 import { MODE_INFO, MODE_ORDER } from './modeTypes';
 
+import { t } from '../../i18n';
 interface TrainingSetupProps {
   presetFilter: WordFilter | null;
   onPresetConsumed: () => void;
@@ -20,8 +21,8 @@ interface TrainingSetupProps {
 /** «Пройдено 4 из 10» или для бесконечных режимов — число ответов. */
 function savedProgress(s: SavedSession): string {
   const answered = s.tally.correct + s.tally.wrong;
-  if (MODE_INFO[s.mode]?.endless) return `ответов: ${answered}`;
-  return `пройдено ${s.doneIds.length} из ${s.wordIds.length}`;
+  if (MODE_INFO[s.mode]?.endless) return t('ответов: {0}', [answered]);
+  return t('пройдено {0} из {1}', [s.doneIds.length, s.wordIds.length]);
 }
 
 function SavedSessions({ items, onResume, onDiscard }: { items: SavedSession[]; onResume: (s: SavedSession) => void; onDiscard: (s: SavedSession) => void }) {
@@ -29,8 +30,7 @@ function SavedSessions({ items, onResume, onDiscard }: { items: SavedSession[]; 
   return (
     <section className="card space-y-3 p-5">
       <h2 className="flex items-center gap-2 font-semibold">
-        <History className="h-5 w-5 text-indigo-500" /> Незавершённые тренировки
-      </h2>
+        <History className="h-5 w-5 text-indigo-500" />{' '}{t('Незавершённые тренировки')}</h2>
       <div className="grid gap-2 sm:grid-cols-2">
         {items.map((s) => {
           const Icon = MODE_INFO[s.mode]?.icon ?? Play;
@@ -47,9 +47,8 @@ function SavedSessions({ items, onResume, onDiscard }: { items: SavedSession[]; 
                 </div>
               </div>
               <button type="button" className="btn-primary px-3 py-1.5" onClick={() => onResume(s)}>
-                <StepForward className="h-4 w-4" /> Продолжить
-              </button>
-              <button type="button" className="icon-btn h-8 w-8" onClick={() => onDiscard(s)} aria-label="Удалить незавершённую тренировку" title="Удалить">
+                <StepForward className="h-4 w-4" />{' '}{t('Продолжить')}</button>
+              <button type="button" className="icon-btn h-8 w-8" onClick={() => onDiscard(s)} aria-label={t('Удалить незавершённую тренировку')} title={t('Удалить')}>
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -63,19 +62,22 @@ function SavedSessions({ items, onResume, onDiscard }: { items: SavedSession[]; 
 const SIZES: ReadonlyArray<{ value: number; label: string }> = [
   { value: 10, label: '10' },
   { value: 20, label: '20' },
-  { value: 0, label: 'Все' },
+  { value: 0, get label() { return t('Все'); } },
 ];
 
 export function TrainingSetup({ presetFilter, onPresetConsumed, onStart, saved, onResume, onDiscard }: TrainingSetupProps) {
-  const { words } = useStore();
+  const { words, lessons } = useStore();
   const [filter, setFilter] = useState<WordFilter>(presetFilter ?? { kind: 'all' });
   const [tag, setTag] = useState<WordTag>('Linking Words');
+  const [lessonId, setLessonId] = useState<string | null>(presetFilter?.kind === 'lesson' ? presetFilter.lessonId : null);
+  const lesson = lessons.find((l) => l.id === lessonId) ?? lessons[0] ?? null;
   const [mode, setMode] = useState<TrainingMode>('flashcards');
   const [size, setSize] = useState(10);
 
   useEffect(() => {
     if (presetFilter) {
       setFilter(presetFilter);
+      if (presetFilter.kind === 'lesson') setLessonId(presetFilter.lessonId);
       onPresetConsumed();
     }
   }, [presetFilter, onPresetConsumed]);
@@ -87,9 +89,10 @@ export function TrainingSetup({ presetFilter, onPresetConsumed, onStart, saved, 
       srs: filterWords(words, { kind: 'srs' }, now).length,
       hard: filterWords(words, { kind: 'hard' }).length,
       tag: filterWords(words, { kind: 'tag', tag }).length,
+      lesson: lesson ? filterWords(words, { kind: 'lesson', lessonId: lesson.id }).length : 0,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [words, tag],
+    [words, tag, lesson],
   );
 
   const filtered = useMemo(() => filterWords(words, filter, now), [words, filter]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -101,14 +104,18 @@ export function TrainingSetup({ presetFilter, onPresetConsumed, onStart, saved, 
   const start = (): void => {
     if (!canStart) return;
     const selected = prepareSessionWords(eligible, filter, info.endless ? 0 : size);
-    onStart({ id: Date.now(), mode, words: selected, title: info.title });
+    const current = filter.kind === 'lesson' ? lessons.find((l) => l.id === filter.lessonId) : undefined;
+    onStart({ id: Date.now(), mode, words: selected, title: current ? `${info.title} · ${lessonLabel(current)}` : info.title });
   };
 
   const filterButtons: ReadonlyArray<{ f: WordFilter; label: string; short: string; count: number; icon: typeof BookOpen }> = [
-    { f: { kind: 'all' }, label: 'Все слова', short: 'Все слова', count: counts.all, icon: BookOpen },
-    { f: { kind: 'srs' }, label: 'По алгоритму (SRS)', short: 'По SRS', count: counts.srs, icon: CalendarClock },
-    { f: { kind: 'hard' }, label: 'Только трудные', short: 'Трудные', count: counts.hard, icon: Brain },
-    { f: { kind: 'tag', tag }, label: 'По тегу', short: 'По тегу', count: counts.tag, icon: Tag },
+    { f: { kind: 'all' }, label: t('Все слова'), short: t('Все слова'), count: counts.all, icon: BookOpen },
+    { f: { kind: 'srs' }, label: t('По алгоритму (SRS)'), short: t('По SRS'), count: counts.srs, icon: CalendarClock },
+    { f: { kind: 'hard' }, label: t('Только трудные'), short: t('Трудные'), count: counts.hard, icon: Brain },
+    { f: { kind: 'tag', tag }, label: t('По тегу'), short: t('По тегу'), count: counts.tag, icon: Tag },
+    ...(lesson
+      ? [{ f: { kind: 'lesson', lessonId: lesson.id } as WordFilter, label: t('По уроку'), short: t('По уроку'), count: counts.lesson, icon: CalendarDays }]
+      : []),
   ];
 
   const savedForMode = saved.find((s) => s.mode === mode && !s.timeLimitSec);
@@ -117,18 +124,17 @@ export function TrainingSetup({ presetFilter, onPresetConsumed, onStart, saved, 
     <div className="space-y-6 pb-16 md:pb-0">
       <SavedSessions items={saved} onResume={onResume} onDiscard={onDiscard} />
       <section className="card p-5">
-        <h2 className="mb-3 font-semibold">1. Какие слова тренируем?</h2>
+        <h2 className="mb-3 font-semibold">{t('1. Какие слова тренируем?')}</h2>
         {filter.kind === 'custom' && (
           <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm text-indigo-800 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200">
             <span>
-              <b>{filter.label}</b> · {filtered.length} слов
-            </span>
-            <button type="button" className="icon-btn h-7 w-7" onClick={() => setFilter({ kind: 'all' })} aria-label="Сбросить подборку">
+              <b>{filter.label}</b> · {filtered.length}{' '}{t('слов')}</span>
+            <button type="button" className="icon-btn h-7 w-7" onClick={() => setFilter({ kind: 'all' })} aria-label={t('Сбросить подборку')}>
               <X className="h-4 w-4" />
             </button>
           </div>
         )}
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <div className={`grid grid-cols-2 gap-2 ${filterButtons.length > 4 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
           {filterButtons.map(({ f, label, short, count, icon: Icon }) => {
             const active = filter.kind === f.kind;
             return (
@@ -154,22 +160,43 @@ export function TrainingSetup({ presetFilter, onPresetConsumed, onStart, saved, 
         </div>
         {filter.kind === 'tag' && (
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {WORD_TAGS.map((t) => (
+            {WORD_TAGS.map((tg) => (
               <button
-                key={t}
+                key={tg}
                 type="button"
                 onClick={() => {
-                  if (!isWordTag(t)) return;
-                  setTag(t);
-                  setFilter({ kind: 'tag', tag: t });
+                  if (!isWordTag(tg)) return;
+                  setTag(tg);
+                  setFilter({ kind: 'tag', tag: tg });
                 }}
                 className={`chip border py-1 ${
-                  tag === t
+                  tag === tg
                     ? 'border-indigo-500 bg-indigo-600 text-white'
                     : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'
                 }`}
               >
-                {t}
+                {t(tg)}
+              </button>
+            ))}
+          </div>
+        )}
+        {filter.kind === 'lesson' && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {lessons.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                onClick={() => {
+                  setLessonId(l.id);
+                  setFilter({ kind: 'lesson', lessonId: l.id });
+                }}
+                className={`chip border py-1 ${
+                  filter.lessonId === l.id
+                    ? 'border-indigo-500 bg-indigo-600 text-white'
+                    : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'
+                }`}
+              >
+                {lessonLabel(l)}
               </button>
             ))}
           </div>
@@ -177,7 +204,7 @@ export function TrainingSetup({ presetFilter, onPresetConsumed, onStart, saved, 
       </section>
 
       <section>
-        <h2 className="mb-3 font-semibold">2. Выберите режим</h2>
+        <h2 className="mb-3 font-semibold">{t('2. Выберите режим')}</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {MODE_ORDER.map((id, i) => {
             const m = MODE_INFO[id];
@@ -221,12 +248,11 @@ export function TrainingSetup({ presetFilter, onPresetConsumed, onStart, saved, 
         <div className="flex gap-2">
           {savedForMode && (
             <button type="button" className="btn-secondary flex-1" onClick={() => onResume(savedForMode)}>
-              <StepForward className="h-4 w-4" /> Продолжить
-            </button>
+              <StepForward className="h-4 w-4" />{' '}{t('Продолжить')}</button>
           )}
           <button type="button" className="btn-primary flex-1 truncate" onClick={start} disabled={!canStart}>
             <Play className="h-4 w-4 shrink-0" />
-            <span className="truncate">{savedForMode ? 'Заново' : `Начать · ${info.title}`}</span>
+            <span className="truncate">{savedForMode ? t('Заново') : t('Начать · {0}', [info.title])}</span>
           </button>
         </div>
       </div>
@@ -235,7 +261,7 @@ export function TrainingSetup({ presetFilter, onPresetConsumed, onStart, saved, 
         <div className="space-y-2">
           {!info.endless ? (
             <div className="flex items-center gap-3">
-              <span className="text-sm text-slate-500">Слов в сессии:</span>
+              <span className="text-sm text-slate-500">{t('Слов в сессии:')}</span>
               <div className="seg">
                 {SIZES.map((s) => (
                   <button
@@ -250,32 +276,31 @@ export function TrainingSetup({ presetFilter, onPresetConsumed, onStart, saved, 
               </div>
             </div>
           ) : (
-            <p className="text-sm text-slate-500">Бесконечный режим: слова будут чередоваться случайно.</p>
+            <p className="text-sm text-slate-500">{t('Бесконечный режим: слова будут чередоваться случайно.')}</p>
           )}
-          <p className="text-sm text-slate-500">
-            Подходит для режима: <b className="text-slate-800 dark:text-slate-200">{eligible.length}</b> из {filtered.length}
+          <p className="text-sm text-slate-500">{t('Подходит для режима:')}{' '}<b className="text-slate-800 dark:text-slate-200">{eligible.length}</b>{' '}{t('из')}{' '}{filtered.length}
           </p>
           {!canStart && (
             <p className="flex items-center gap-1.5 text-sm text-coral-600 dark:text-coral-400">
               <TriangleAlert className="h-4 w-4" />
               {needsPool
-                ? 'Нужно минимум 2 слова в словаре для вариантов ответа.'
+                ? t('Нужно минимум 2 слова в словаре для вариантов ответа.')
                 : mode === 'gapfill'
-                  ? 'Нет слов с примером, в котором встречается само слово.'
+                  ? t('Нет слов с примером, в котором встречается само слово.')
                   : filter.kind === 'srs'
-                    ? 'Сейчас нет слов, которые пора повторить. Отличная работа!'
-                    : 'Нет подходящих слов для этого фильтра.'}
+                    ? t('Сейчас нет слов, которые пора повторить. Отличная работа!')
+                    : t('Нет подходящих слов для этого фильтра.')}
             </p>
           )}
         </div>
         <div className="flex flex-col gap-2 sm:items-end">
           {savedForMode && (
             <button type="button" className="btn-secondary px-6 py-3 text-base" onClick={() => onResume(savedForMode)}>
-              <StepForward className="h-5 w-5" /> Продолжить ({savedProgress(savedForMode)})
+              <StepForward className="h-5 w-5" />{' '}{t('Продолжить (')}{savedProgress(savedForMode)})
             </button>
           )}
           <button type="button" className="btn-primary px-6 py-3 text-base" onClick={start} disabled={!canStart}>
-            <Play className="h-5 w-5" /> {savedForMode ? 'Начать заново' : 'Начать тренировку'}
+            <Play className="h-5 w-5" /> {savedForMode ? t('Начать заново') : t('Начать тренировку')}
           </button>
         </div>
       </section>

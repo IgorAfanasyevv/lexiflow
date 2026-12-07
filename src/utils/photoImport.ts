@@ -1,8 +1,9 @@
 import type { WordDraft, WordTag } from '../types';
 import { estimateLevel } from './level';
-import { normalizeAnswer } from './learningHelpers';
+import { normalizeAnswer, wordKey } from './learningHelpers';
 import { fetchDictionaryInfo, ipaToRussian, translate } from './phonetics';
 
+import { t } from '../i18n';
 /* =========================================================================
  * Импорт слов с фото: распознавание текста (Tesseract.js, прямо в браузере),
  * выделение слов-кандидатов и автозаполнение карточек.
@@ -37,7 +38,7 @@ async function downscale(file: File, maxSide = 2200): Promise<Blob | File> {
 export async function recognizeImage(file: File, onProgress: OcrProgress): Promise<string> {
   const { createWorker } = await import('tesseract.js');
   const worker = await createWorker(['eng', 'rus'], 1, {
-    logger: (m: { status: string; progress: number }) => onProgress(STATUS_RU[m.status] ?? 'Обработка…', m.progress),
+    logger: (m: { status: string; progress: number }) => onProgress(t(STATUS_RU[m.status] ?? 'Обработка…'), m.progress),
   });
   try {
     const image = await downscale(file);
@@ -95,7 +96,7 @@ const cleanRussian = (s: string): string =>
  * Слова, которые уже есть в словаре, отбрасываются.
  */
 export function extractCandidates(text: string, existing: readonly string[], limit = 150): Candidate[] {
-  const seen = new Set(existing.map(normalizeAnswer));
+  const seen = new Set(existing.map(wordKey));
   const pairs: Candidate[] = [];
   const singles: Candidate[] = [];
 
@@ -111,7 +112,7 @@ export function extractCandidates(text: string, existing: readonly string[], lim
   };
 
   const push = (list: Candidate[], english: string, translation: string): void => {
-    const key = normalizeAnswer(english);
+    const key = wordKey(english);
     if (!key || forms(key).some((f) => seen.has(f))) return;
     seen.add(key);
     list.push({ english, translation });

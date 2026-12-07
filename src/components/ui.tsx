@@ -4,11 +4,12 @@ import type { SRSLevel, WordStatus, WordTag } from '../types';
 import { blurActive, useHotkeys } from '../hooks/useHotkeys';
 import { SPEECH_RATE, useSpeech } from '../hooks/useSpeech';
 
+import { t } from '../i18n';
 /* ---------- Звёзды прогресса 0–5 ---------- */
 
 export function Stars({ level, className = '' }: { level: SRSLevel; className?: string }) {
   return (
-    <div className={`flex items-center gap-0.5 ${className}`} title={`Уровень ${level} из 5`} aria-label={`Уровень ${level} из 5`}>
+    <div className={`flex items-center gap-0.5 ${className}`} title={t('Уровень {0} из 5', [level])} aria-label={t('Уровень {0} из 5', [level])}>
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}
@@ -34,12 +35,12 @@ export function SpeakButton({ text, title, size = 'md', className = '', slow = f
   const { speak, supported } = useSpeech();
   const box = size === 'sm' ? 'h-9 w-9 md:h-7 md:w-7' : size === 'lg' ? 'h-11 w-11' : 'h-9 w-9';
   const icon = size === 'sm' ? 'h-4 w-4' : size === 'lg' ? 'h-6 w-6' : 'h-5 w-5';
-  const label = title ?? (slow ? 'Медленно' : 'Озвучить');
+  const label = title ?? (slow ? t('Медленно') : t('Озвучить'));
   const Icon = slow ? Snail : Volume2;
   return (
     <button
       type="button"
-      title={supported ? label : 'Озвучка не поддерживается браузером'}
+      title={supported ? label : t('Озвучка не поддерживается браузером')}
       aria-label={label}
       disabled={!supported || !text.trim()}
       onClick={(e) => {
@@ -95,7 +96,7 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -258,14 +259,14 @@ const TAG_STYLE: Readonly<Record<WordTag, string>> = {
 };
 
 export function TagBadge({ tag }: { tag: WordTag }) {
-  return <span className={`chip ${TAG_STYLE[tag]}`}>{tag}</span>;
+  return <span className={`chip ${TAG_STYLE[tag]}`}>{t(tag)}</span>;
 }
 
 export const STATUS_META: Readonly<Record<WordStatus, { label: string; className: string }>> = {
-  new: { label: 'Новое', className: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' },
-  learning: { label: 'В процессе', className: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300' },
-  learned: { label: 'Выучено', className: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' },
-  hard: { label: 'Трудное', className: 'bg-coral-50 text-coral-700 dark:bg-coral-500/10 dark:text-coral-300' },
+  new: { get label() { return t('Новое'); }, className: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' },
+  learning: { get label() { return t('В процессе'); }, className: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300' },
+  learned: { get label() { return t('Выучено'); }, className: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' },
+  hard: { get label() { return t('Трудное'); }, className: 'bg-coral-50 text-coral-700 dark:bg-coral-500/10 dark:text-coral-300' },
 };
 
 export function StatusBadge({ status }: { status: WordStatus }) {
