@@ -12,7 +12,10 @@ import { useSpeech } from '../../hooks/useSpeech';
 import { t } from '../../i18n';
 interface WordFormProps {
   initial?: WordItem;
+  /** Слова, с которыми нельзя совпадать: весь словарь или только выбранный урок. */
   existingWords: readonly WordItem[];
+  /** Дубли проверяются внутри урока: слово из словаря можно добавить в урок. */
+  inLesson?: boolean;
   onSubmit: (draft: WordDraft) => void;
   onCancel?: () => void;
 }
@@ -22,7 +25,7 @@ type FillState = 'idle' | 'loading' | 'done' | 'notfound';
 
 const AUTOFILL_DELAY_MS = 900;
 
-export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFormProps) {
+export function WordForm({ initial, existingWords, inLesson = false, onSubmit, onCancel }: WordFormProps) {
   const [draft, setDraft] = useState<WordDraft>(() => (initial ? wordToDraft(initial) : emptyDraft()));
   const [error, setError] = useState<string | null>(null);
   const [fillState, setFillState] = useState<FillState>('idle');
@@ -161,7 +164,11 @@ export function WordForm({ initial, existingWords, onSubmit, onCancel }: WordFor
     const key = wordKey(draft.english);
     const duplicate = existingWords.find((w) => w.id !== initial?.id && wordKey(w.english) === key);
     if (duplicate) {
-      setError(t('Слово «{0}» уже есть в словаре.', [duplicate.english]));
+      setError(
+        inLesson
+          ? t('Слово «{0}» уже есть {1}', [duplicate.english, t('в этом уроке')])
+          : t('Слово «{0}» уже есть в словаре.', [duplicate.english]),
+      );
       return;
     }
     onSubmit(draft);

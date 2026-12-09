@@ -187,7 +187,7 @@ export function DictionaryTab({ details, onTrain }: DictionaryTabProps) {
     }
   };
 
-  const form = <WordForm existingWords={words} onSubmit={handleAdd} />;
+  const form = <WordForm existingWords={scoped} inLesson={Boolean(activeLesson)} onSubmit={handleAdd} />;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
@@ -434,7 +434,7 @@ export function DictionaryTab({ details, onTrain }: DictionaryTabProps) {
       />
       <PhotoImportModal
         open={photoOpen}
-        existingWords={words.map((w) => w.english)}
+        existingWords={scoped.map((w) => w.english)}
         onClose={() => setPhotoOpen(false)}
         onImport={handleBulk}
       />
