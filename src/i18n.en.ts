@@ -601,4 +601,8 @@ export const EN: Readonly<Record<string, string>> = {
   "Вставить в текст": "Insert into the text",
   "Пока нет проверенных эссе": "No checked essays yet",
   "Напишите ответ на 90–120 слов и нажмите «Проверить» — Claude подробно разберёт текст.": "Write a 90–120 word response and click Check to get detailed AI feedback.",
+  "Режимы тренировки": "Training modes",
+  "Тренировка грамматики · {0}": "Grammar practice · {0}",
+  "Только новые и те, что пора повторить": "Only new and due for review",
+  "Все режимы из «Тренировок» по словам, которые сейчас показаны": "All Training modes for the words shown now",
 };

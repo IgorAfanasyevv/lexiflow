@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
-import type { ReviewGrade, SRSLevel } from '../types';
+import type { AnswerEvent, ReviewGrade, SRSLevel } from '../types';
 import { calculateNextReview, toSRSLevel } from '../utils/learningHelpers';
+import { toDateKey } from '../utils/statsHelpers';
 import { profileKey, type ProfileId } from '../profiles';
 import { useLocalStorage } from './useLocalStorage';
 
@@ -52,5 +53,27 @@ export function useGrammarProgress(profile: ProfileId) {
     [setProgress],
   );
 
-  return { progress, grade };
+  /**
+   * Ответ из режимов тренировки. Как и в словаре: повышать уровень можно не чаще раза в день
+   * (в блице слова повторяются), ошибка понижает всегда.
+   */
+  const record = useCallback(
+    (event: AnswerEvent) => {
+      const now = Date.now();
+      const g: ReviewGrade = event.grade ?? (event.correct ? 'hard' : 'again');
+      setProgress((prev) => {
+        const entry = prev[event.wordId];
+        const promotedToday =
+          !!entry &&
+          entry.lastReviewed !== null &&
+          toDateKey(new Date(entry.lastReviewed)) === toDateKey(new Date(now)) &&
+          entry.nextReview > now;
+        if (g !== 'again' && promotedToday) return prev;
+        return { ...prev, [event.wordId]: calculateNextReview({ level: entry?.level ?? 0 }, g, now) };
+      });
+    },
+    [setProgress],
+  );
+
+  return { progress, grade, record };
 }

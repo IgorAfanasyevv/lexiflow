@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { ArrowLeft, Clock, Flag, RotateCcw, Trophy } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
-import type { AnswerEvent, SessionConfig, SessionResult, TrainingMode } from '../../types';
+import type { AnswerEvent, SessionConfig, SessionResult, TrainingMode, WordItem } from '../../types';
 import { percent } from '../../utils/statsHelpers';
 import type { ModeState, SavedSession } from '../../hooks/useSavedSessions';
 import { MODE_INFO, type ModeProps } from './modeTypes';
@@ -36,13 +36,21 @@ interface SessionRunnerProps {
   onSave: (session: SavedSession | null) => void;
   onExit: () => void;
   onRestart: () => void;
+  /** Источник дистракторов вместо словаря (например, грамматические слова). */
+  pool?: WordItem[];
+  /** Дополнительная обработка ответа (например, SRS грамматики). Статистика дня пишется всегда. */
+  onAnswer?: (event: AnswerEvent) => void;
+  /** Подпись кнопки «назад». */
+  exitLabel?: string;
 }
 
 const formatTime = (sec: number): string => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
-export function SessionRunner({ config, saved, onSave, onExit, onRestart }: SessionRunnerProps) {
+export function SessionRunner({ config, saved, onSave, onExit, onRestart, pool: customPool, onAnswer, exitLabel }: SessionRunnerProps) {
   const { words: allWords, recordAnswer } = useStore();
-  const [pool] = useState(() => allWords);
+  const [pool] = useState(() => customPool ?? allWords);
+  const onAnswerRef = useRef(onAnswer);
+  onAnswerRef.current = onAnswer;
   // Снимок сохранения на момент входа: дальше сессия живёт своим состоянием
   const [resume] = useState(() => (saved && saved.id === config.id ? saved : null));
   const [modeWords] = useState(() =>
@@ -91,6 +99,7 @@ export function SessionRunner({ config, saved, onSave, onExit, onRestart }: Sess
       // «Не помню» в карточках возвращает слово в очередь — оно ещё не пройдено
       if (event.grade !== 'again') doneIds.current.add(event.wordId);
       recordAnswer(event);
+      onAnswerRef.current?.(event);
       setTally((t) => ({
         correct: t.correct + (event.correct ? 1 : 0),
         wrong: t.wrong + (event.correct ? 0 : 1),
@@ -123,7 +132,7 @@ export function SessionRunner({ config, saved, onSave, onExit, onRestart }: Sess
     <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <button type="button" className="btn-ghost -ml-2 px-2" onClick={onExit}>
-          <ArrowLeft className="h-4 w-4" />{' '}{t('Режимы')}</button>
+          <ArrowLeft className="h-4 w-4" />{' '}{exitLabel ?? t('Режимы')}</button>
         <div className="flex items-center gap-2 text-sm font-semibold">
           <info.icon className="h-4 w-4 text-indigo-500" />
           {config.title}

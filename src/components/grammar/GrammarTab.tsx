@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Dumbbell, Eye, EyeOff, Layers, Plus, Puzzle, Search, SearchX } from 'lucide-react';
+import { Dumbbell, Eye, EyeOff, Layers, LayoutGrid, Plus, Puzzle, Search, SearchX } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { isGrammarDue, useGrammarProgress } from '../../hooks/useGrammarProgress';
-import type { SRSLevel, WordDraft } from '../../types';
+import type { SessionConfig, SRSLevel, WordDraft } from '../../types';
 import {
   GRAMMAR_CATEGORIES,
   GRAMMAR_WORDS,
@@ -15,6 +15,7 @@ import { wordKey } from '../../utils/learningHelpers';
 import { EmptyState, SpeakButton, Stars } from '../ui';
 import { GrammarFlashcards } from './GrammarFlashcards';
 import { GrammarQuiz } from './GrammarQuiz';
+import { GrammarModePicker, GrammarSession } from './GrammarTraining';
 
 import { t } from '../../i18n';
 type CategoryFilter = 'all' | GrammarCategory;
@@ -147,7 +148,9 @@ function GrammarCard({ item, srsLevel }: { item: GrammarWord; srsLevel: SRSLevel
 /** extra — служебные слова, которые нашлись в словаре: показываются как обычные карточки. */
 export function GrammarTab({ extra }: { extra: readonly GrammarWord[] }) {
   const store = useStore();
-  const { progress, grade } = useGrammarProgress(store.profile);
+  const { progress, grade, record } = useGrammarProgress(store.profile);
+  const [modesOpen, setModesOpen] = useState(false);
+  const [session, setSession] = useState<SessionConfig | null>(null);
   const [category, setCategory] = useState<CategoryFilter>('all');
   const source = useMemo(() => [...extra, ...GRAMMAR_WORDS], [extra]);
   const countFor = (id: CategoryFilter): number => source.filter((w) => id === 'all' || w.category === id).length;
@@ -173,6 +176,19 @@ export function GrammarTab({ extra }: { extra: readonly GrammarWord[] }) {
   const dueCount = filtered.filter((w) => isGrammarDue(progress, w.id)).length;
   const quizTitle = category === 'all' ? t('Все категории') : categoryLabel(category);
 
+  if (session) {
+    return (
+      <GrammarSession
+        key={session.id}
+        config={session}
+        pool={source}
+        progress={progress}
+        onAnswer={record}
+        onExit={() => setSession(null)}
+      />
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="card space-y-4 p-4 sm:p-5">
@@ -182,7 +198,7 @@ export function GrammarTab({ extra }: { extra: readonly GrammarWord[] }) {
               <Puzzle className="h-5 w-5 text-indigo-500" />{' '}{t('Грамматические слова')}</h2>
             <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{t('Слова-связки, предлоги, наречия степени и маркеры речи, которые делают английский естественным')}</p>
           </div>
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+          <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap">
             <button
               type="button"
               className="btn-secondary"
@@ -193,6 +209,16 @@ export function GrammarTab({ extra }: { extra: readonly GrammarWord[] }) {
               <Layers className="h-4 w-4 shrink-0" /> <span className="sm:hidden">{t('Карточки')}</span>
               <span className="hidden sm:inline">{t('Умные карточки')}</span>
               {dueCount > 0 && <span className="rounded-full bg-indigo-600 px-1.5 text-xs text-white">{dueCount}</span>}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setModesOpen(true)}
+              disabled={filtered.length === 0}
+              title={t('Все режимы из «Тренировок» по словам, которые сейчас показаны')}
+            >
+              <LayoutGrid className="h-4 w-4 shrink-0" /> <span className="sm:hidden">{t('Режимы')}</span>
+              <span className="hidden sm:inline">{t('Режимы тренировки')}</span>
             </button>
             <button type="button" className="btn-primary" onClick={() => setQuizOpen(true)}>
               <Dumbbell className="h-4 w-4" /> <span className="sm:hidden">{t('Квиз')}</span>
@@ -259,6 +285,19 @@ export function GrammarTab({ extra }: { extra: readonly GrammarWord[] }) {
           progress={progress}
           onGrade={grade}
           onClose={() => setCardsOpen(false)}
+        />
+      )}
+      {modesOpen && (
+        <GrammarModePicker
+          title={quizTitle}
+          words={filtered}
+          pool={source}
+          progress={progress}
+          onClose={() => setModesOpen(false)}
+          onStart={(config) => {
+            setModesOpen(false);
+            setSession(config);
+          }}
         />
       )}
       {quizOpen && <GrammarQuiz title={quizTitle} words={quizWords} pool={source} onClose={() => setQuizOpen(false)} />}
