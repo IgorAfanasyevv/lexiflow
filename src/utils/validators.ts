@@ -53,7 +53,7 @@ function parseLesson(value: unknown): Lesson | null {
   if (!isRecord(value)) return null;
   const id = asString(value.id);
   const date = asString(value.date);
-  if (!id || !/^d{4}-d{2}-d{2}$/.test(date)) return null;
+  if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   return { id, date, title: asString(value.title).trim(), createdAt: asNumber(value.createdAt, Date.now()) };
 }
 

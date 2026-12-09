@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { createInitialWords } from '../data/initialWords';
 import type { AnswerEvent, Lesson, RecordKind, UserStats, WordDraft, WordItem } from '../types';
 import {
@@ -68,6 +68,26 @@ export function useVocabularyStore(profile: ProfileId) {
   const [dailyGoal, setDailyGoal] = useLocalStorage<number>(KEYS.goal, 20, parsePositiveInt);
   const [lessonList, setLessons] = useLocalStorage<Lesson[]>(KEYS.lessons, [], parseLessonList);
   const lessons = useMemo(() => sortLessons(lessonList), [lessonList]);
+
+  // Восстановление уроков, на которые ссылаются слова, но которых нет в списке
+  // (их стирала ошибка в проверке даты): дата — день, когда в урок добавили первое слово.
+  useEffect(() => {
+    const known = new Set(lessonList.map((l) => l.id));
+    const firstAdded = new Map<string, number>();
+    for (const w of words) {
+      for (const id of w.lessonIds) {
+        if (!known.has(id)) firstAdded.set(id, Math.min(firstAdded.get(id) ?? Infinity, w.createdAt));
+      }
+    }
+    if (!firstAdded.size) return;
+    setLessons((prev) => {
+      const ids = new Set(prev.map((l) => l.id));
+      const restored = [...firstAdded]
+        .filter(([id]) => !ids.has(id))
+        .map(([id, createdAt]): Lesson => ({ id, date: toDateKey(new Date(createdAt)), title: '', createdAt }));
+      return restored.length ? [...prev, ...restored] : prev;
+    });
+  }, [words, lessonList, setLessons]);
 
   /**
    * Добавляет слова. Если указан урок, новые слова попадают в него, а те, что уже есть
